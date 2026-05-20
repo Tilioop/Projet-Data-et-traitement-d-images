@@ -5,3 +5,5 @@
 2. les membres du grp et qui fait quoi
 
 3. les versions de java et javafx utiliser, et mentionne que les packages de javafx sont disponnibles dans le fichier ressources ...
+
+4. la base test contient 600 images, dont 150 ne sont pas presentes dans la dataset.
