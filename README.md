@@ -1,4 +1,11 @@
 # Projet-Data-et-traitement-d-images
+## À propos
+ 
+Ce projet implémente un **système de reconnaissance faciale** en Java basé sur l'**Analyse en Composantes Principales (ACP)** et la méthode des **eigenfaces**. À partir d'une image de visage inconnue, le système identifie automatiquement la personne correspondante parmi une base de référence.
+ 
+L'approche est purement mathématique, sans deep learning ni GPU, et repose sur des notions d'algèbre linéaire telles que les matrices de covariance, les valeurs propres et la projection vectorielle. Les images sont prétraitées (conversion en niveaux de gris, redimensionnement), projetées dans un sous-espace réduit d'eigenfaces, puis comparées par distance euclidienne.
+ 
+Le projet a été réalisé par une équipe de 5 étudiants de CY Tech (ING1), combinant formalisation mathématique et conception logicielle. L'interface, conçue selon la charte graphique de CY Tech, permet à l'utilisateur déposer une image pour obtenir l'identité la plus probable accompagnée d'un score de similarité.
 
 1. introduction sur le contexte du projet
 
