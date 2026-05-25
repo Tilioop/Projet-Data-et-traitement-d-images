@@ -13,6 +13,6 @@ Le projet a été réalisé par une équipe de 5 étudiants de CY Tech (ING1), c
 
 3. les versions de java et javafx utiliser, et mentionne que les packages de javafx sont disponnibles dans le fichier ressources ...
 
-4. la base test contient 600 images, dont 150 ne sont pas presentes dans la dataset.
-
+4. la base test1 contient 600 images, dont 150 ne sont pas presentes dans la dataset1.
+   la base test0 contient 30 images, dont 12 ne sont pas presentes dans la dataset0.
 5. le stockage des datasets est faits sur google drive, lien:https://drive.google.com/drive/folders/1ZGjdPFpfnsb8Jvu34qn6uWfKX1Cj2Oy_?usp=sharing
