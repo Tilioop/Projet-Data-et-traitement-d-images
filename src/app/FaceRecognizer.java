@@ -25,6 +25,7 @@ public class FaceRecognizer {
         return dataset;
     }
 
+    
     public void train() {
         List<Image> images = dataset.getImages();
         List<Person> people = dataset.getPeople();
