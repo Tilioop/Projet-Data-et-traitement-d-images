@@ -1,0 +1,528 @@
+\documentclass[12pt, a4paper]{report}
+% ─── Packages ───────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{mdframed}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+
+% ─── Mise en page ───────────────────────────────────────────
+\geometry{top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm}
+
+% ─── Couleurs ───────────────────────────────────────────────
+\definecolor{primary}{HTML}{4F46E5}
+\definecolor{accent}{HTML}{E0E7FF}
+\definecolor{gray}{HTML}{6B7280}
+\definecolor{darktext}{HTML}{1F2937}
+
+% ─── En-têtes / pieds de page ───────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray}Rapport — CYEDIN}
+\fancyhead[R]{\small\color{primary}\textbf{Groupe 7}}
+\fancyfoot[C]{\small\color{gray}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ─── Style des titres ───────────────────────────────────────
+\titleformat{\chapter}[block]
+{\color{primary}\LARGE\bfseries}{}{0em}{}[{\color{primary}\rule{\linewidth}{1pt}}]
+\titlespacing{\chapter}{0pt}{10pt}{20pt}
+\titleformat{\section}{\color{darktext}\large\bfseries}{}{0em}{\thesection\quad}
+\titleformat{\subsection}{\color{darktext}\normalsize\bfseries}{}{0em}{\thesubsection\quad}
+
+% ─── Hyperlinks ─────────────────────────────────────────────
+\hypersetup{colorlinks=true, linkcolor=primary, urlcolor=primary}
+
+% ════════════════════════════════════════════════════════════
+%  DOCUMENT
+% ════════════════════════════════════════════════════════════
+\begin{document}
+	
+	% ─── Page de titre ──────────────────────────────────────────
+	\begin{titlepage}
+		\centering
+		\vspace*{2cm}
+		\includegraphics[width=4cm]{logo.jpg}\\[1.5cm]
+		{\huge\bfseries ING 1 2025-2026 }\\[1.3cm]
+		{\color{primary}\rule{\linewidth}{1.5pt}}\\[0.5cm]
+		{\color{primary}\LARGE\bfseries Livrable 1}\\[0.3cm]
+		{\Huge\bfseries Reconnaissance faciale}\\[0.3cm]
+		{\color{primary}\rule{\linewidth}{1.5pt}}\\[5cm]
+		{\vspace{2.5cm}
+			
+			\begin{tabular}{rl}
+				\textbf{Groupe}  & : 7 \\[12pt]
+				\multirow{5}{*}{\textbf{Membres}}
+				& : Macheret Emma \\
+				& : Preto Tilio \\
+				& : Dulhoste Esteban \\
+				& : Franck Bazoge-Coville \\
+				& : Younes Fikri \\[12pt]
+				\textbf{Encadrants} & : Fortin Camdavant Nisrine \\
+				& : Ranisavljevic Elisabeth \\
+			\end{tabular}
+		}\\[8pt]
+		
+		{\color{gray} Projet Data et traitement d'images — 2\textsuperscript{nd} Semestre}
+		\vfill
+	\end{titlepage}
+	
+	% ─── Sommaire ───────────────────────────────────────────────
+	\tableofcontents
+	\newpage
+	
+	% ════════════════════════════════════════════════════════════
+	\chapter{Recontextualisation du projet}
+	% ════════════════════════════════════════════════════════════
+	
+	\section{Contexte général}
+	
+	La reconnaissance faciale est une technologie qui permet d'identifier une personne à partir d'une photo ou d'une vidéo de son visage. Elle est aujourd'hui très utilisée dans la vie quotidienne : déverrouillage de smartphone, contrôle d'accès, surveillance dans les lieux publics, etc.
+	
+	Ce projet a pour but de concevoir un système de reconnaissance faciale en utilisant une méthode mathématique appelée \textbf{Analyse en Composantes Principales (ACP)}, et plus précisément la méthode des \textbf{eigenfaces}. Il est réalisé dans le cadre du projet SAE data et traitements d'images de l'ING1 à CY Tech (2025-2026).
+	
+	\section{Domaines d'application}
+	
+	La reconnaissance faciale est présente dans de nombreux secteurs :
+	
+	\begin{itemize}
+		\item \textbf{Authentification} : déverrouillage de téléphone (Face ID), accès à des bâtiments sécurisés.
+		\item \textbf{Sécurité} : identification de personnes dans des flux vidéo de surveillance.
+		\item \textbf{Interaction homme-machine} : interfaces qui s'adaptent à l'utilisateur, détection d'émotions.
+	\end{itemize}
+	
+	\section{Enjeux}
+	
+	Cette technologie soulève aussi des questions importantes :
+	
+	\begin{itemize}
+		\item \textbf{Vie privée et données personnelles} : le visage est une donnée biométrique sensible au sens du RGPD (art.~9). Sa collecte, son stockage et son traitement doivent être justifiés et proportionnés. Dans le cadre de ce projet, nous utilisons exclusivement des datasets open source à usage académique, sans données personnelles identifiables de tiers.
+		
+		\item \textbf{Biais algorithmiques} : un système mal entraîné peut donner de mauvais résultats selon l'origine ou le genre. Tout système de reconnaissance faciale peut reproduire ou amplifier les biais présents dans les données d'entraînement. Cette limite sera analysée lors de l'évaluation des performances en Phase~4.
+		
+		\item \textbf{Robustesse} : les changements d'éclairage, de pose ou d'expression peuvent faire échouer la reconnaissance. La méthode des eigenfaces y est particulièrement sensible, ce qui constitue une limite connue de l'approche.
+		
+		\item \textbf{Responsabilité éthique} : au-delà des enjeux techniques, ce projet nous engage à adopter une posture éthique et responsable dans la manipulation de données biométriques, en restant conscients des implications sociales d'un tel système.
+	\end{itemize}
+	
+	\section{Objectifs du projet}
+	
+	\textbf{Problème à résoudre :} Étant donné une image de visage inconnue, comment identifier automatiquement la personne correspondante parmi un ensemble de personnes connues ?
+	
+	\textbf{Objectifs SMART :}
+	
+	\begin{itemize}
+		\item \textbf{Spécifique} : implémenter un système de reconnaissance faciale par eigenfaces en Java, avec interface graphique.
+		\item \textbf{Mesurable} : atteindre un taux d'identification correct sur la base de test, et mesurer l'erreur de reconstruction selon le nombre d'eigenfaces utilisés.
+		\item \textbf{Atteignable} : la méthode ACP est mathématiquement accessible et ne nécessite pas de GPU ni de deep learning.
+		\item \textbf{Réaliste} : le projet s'appuie sur des connaissances en algèbre linéaire déjà acquises en cours.
+		\item \textbf{Temporel} : livrable 1 le 26 mai, livrable 2 le 2 juin, rendu final le 10 juin 2026.
+	\end{itemize}
+	
+	\textbf{Étapes clés :}
+	
+	\begin{enumerate}
+		\item Constitution et prétraitement de la base d'images ;
+		\item Calcul des eigenfaces par ACP ;
+		\item Projection des visages dans le sous-espace réduit et reconstruction ;
+		\item Identification d'un visage test et évaluation des performances.
+	\end{enumerate}
+	
+	\textbf{Planning synthétique :}
+	
+	\begin{table}[H]
+		\centering
+		\begin{tabularx}{\textwidth}{|X|X|X|X|}
+			\hline
+			\textbf{Semaine 1} \newline 18--22 Mai & \textbf{Semaine 2} \newline 25--29 Mai & \textbf{Semaine 3} \newline 1--5 Juin & \textbf{Semaine 4} \newline 8--12 Juin \\
+			\hline
+			Livrable 1 & Réunion 1 \newline Livrable 2 & Réunion 2 \newline Rendu Final & Soutenance \\
+			\hline
+		\end{tabularx}
+		\caption{Planning synthétique du projet}
+	\end{table}
+	
+	% ════════════════════════════════════════════════════════════
+	\chapter{Description de l'ACP}
+	% ════════════════════════════════════════════════════════════
+	
+	\section{Principe de l'ACP}
+	
+	L'ACP est une méthode statistique permettant d'analyser un jeu de données tout en réduisant la dimension de celui-ci. On souhaite résumer un jeu de données en un nombre réduit de variables, tout en conservant un maximum d'informations. Elle utilise des variables centrées et réduites, afin d'avoir des variables qui ont toutes autant d'importance les unes que les autres.
+	
+	\section{Pourquoi réduire la dimension ?}
+	
+	Le principe de la réduction de dimension permet de passer d'un espace de grande dimension avec beaucoup de variables, à un espace de petite dimension avec peu de variables tout en perdant le minimum d'information utile. La comparaison pixel par pixel que l'on peut faire intuitivement par différence d'image nous garantit un espace d'origine $\mathbb{R}^n$ avec $n = N \times N$. Or, si l'on utilise le principe de l'ACP en réduisant l'information dans un sous-espace après une projection sur les eigenfaces, nous serons dans un sous-espace $\mathbb{R}^K$ avec $K \ll n$ avec l'espace des eigenfaces $\{\varepsilon_1, \ldots, \varepsilon_K\}$. Ainsi, les eigenfaces sont choisies de façon à maximiser la variance conservée, c'est-à-dire à garder le maximum d'information utile pour distinguer les visages tout en éliminant la redondance et le bruit.
+	
+	\section{Application de l'ACP à la reconnaissance faciale}
+	
+	Notre objectif est d'utiliser l'ACP afin de réaliser un algorithme de reconnaissance d'images. Dans ce contexte, nous allons réaliser les étapes suivantes :
+	
+	\subsection*{Étape 1 : Centrer nos données}
+	
+	\begin{itemize}
+		\item Transformer nos images en matrices contenant les valeurs de chaque pixel (leur couleur en gris) de taille $N \times N$ :
+		\[
+		M_k = \begin{pmatrix}
+			p_{1,1}^{(k)} & p_{1,2}^{(k)} & \cdots & p_{1,N}^{(k)} \\
+			p_{2,1}^{(k)} & p_{2,2}^{(k)} & \cdots & p_{2,N}^{(k)} \\
+			\vdots         &               & \ddots & \vdots         \\
+			p_{N,1}^{(k)} & p_{N,2}^{(k)} & \cdots & p_{N,N}^{(k)}
+		\end{pmatrix} \in \mathbb{R}^{N \times N}
+		\]
+		
+		\item Mettre toutes nos matrices sous forme de vecteurs de taille $1 \times N^2$.
+		
+		\item Calculer le visage moyen sur les images de notre base de données :
+		\[
+		\overline{V_m} = \frac{1}{M}\sum_{k=1}^{M} I_k = \frac{1}{M}
+		\begin{pmatrix}
+			p_{1,1}^{(1)} + p_{1,1}^{(2)} + \cdots + p_{1,1}^{(M)} \\
+			p_{1,2}^{(1)} + p_{1,2}^{(2)} + \cdots + p_{1,2}^{(M)} \\
+			\vdots \\
+			p_{N,N}^{(1)} + p_{N,N}^{(2)} + \cdots + p_{N,N}^{(M)}
+		\end{pmatrix}
+		=
+		\begin{pmatrix} \bar{v}_{1,1} \\ \bar{v}_{1,2} \\ \vdots \\ \bar{v}_{N,N} \end{pmatrix}
+		\in \mathbb{R}^{N^2}
+		\]
+		
+		\item Centrer nos images en soustrayant le visage moyen :
+		\[
+		\tilde{I}_k = I_k - \overline{V_m} =
+		\begin{pmatrix} p_{1,1}^{(k)} \\ p_{1,2}^{(k)} \\ \vdots \\ p_{N,N}^{(k)} \end{pmatrix}
+		-
+		\begin{pmatrix} \bar{v}_{1,1} \\ \bar{v}_{1,2} \\ \vdots \\ \bar{v}_{N,N} \end{pmatrix}
+		\in \mathbb{R}^{N^2}
+		\]
+	\end{itemize}
+	
+	\subsection*{Étape 2 : Calculer les eigenfaces}
+	
+	\begin{itemize}
+		\item Construire la matrice des données centrées à partir des vecteurs centrés :
+		\[
+		X = \begin{pmatrix} \tilde{I}_1^T \\ \tilde{I}_2^T \\ \vdots \\ \tilde{I}_M^T \end{pmatrix}
+		\in \mathbb{R}^{M \times N^2}
+		\]
+		
+		\item Calculer la matrice transposée :
+		\[
+		X^T = \begin{pmatrix} \tilde{I}_1 & \tilde{I}_2 & \cdots & \tilde{I}_M \end{pmatrix}
+		\in \mathbb{R}^{N^2 \times M}
+		\]
+		
+		\item Calculer la matrice de covariance en choisissant de calculer le produit matriciel $XX^T \in \mathbb{R}^{M \times M}$ et non $X^TX \in \mathbb{R}^{N^2 \times N^2}$ pour limiter les calculs avec $N \gg M$ ainsi $N^2 \times N^2 \gg M \times M$. On peut réaliser cette opération car le Spectre de $XX^T$ = Spectre de $X^TX$, soit les valeurs propres des deux matrices sont égales.
+		
+		\textbf{Démonstration :} Montrons que $\sigma(XX^T) = \sigma(X^TX)$.
+		
+		Soit $\sigma(X)$ a ses valeurs propres qui vérifient $Ax = \lambda x$.
+		\begin{align*}
+			(X^TX)x = \lambda x &\Leftrightarrow X(X^TX)x = X\lambda x \\
+			&\Leftrightarrow (XX^T)Xx = X(\lambda x) \\
+			&\Leftrightarrow (XX^T)Xx = \lambda(Xx) \\
+			&\Leftrightarrow (XX^T)y = \lambda y \quad \text{avec } y = Xx
+		\end{align*}
+		
+		Donc $XX^T$ et $X^TX$ ont les mêmes valeurs propres donc le même spectre, et nous pouvons effectuer la suite de nos calculs avec la plus petite matrice $XX^T$.
+		
+		\item On appellera $C$ la matrice obtenue par ce produit matriciel :
+		\[
+		C = \frac{1}{M} XX^T \in \mathbb{R}^{M \times M}
+		\]
+		
+		\item Calculer les valeurs propres liées à la matrice $C$ à l'aide du polynôme caractéristique :
+		\[
+		\chi_C(\lambda) = \det(\lambda I_n - C)
+		\]
+		
+		\item Ordonner les valeurs propres par ordre décroissant. Pour définir le nombre de vecteurs propres, on choisit les valeurs propres qui expliquent le plus nos images en termes de variance. Ainsi nous définirons un seuil pour savoir combien de valeurs propres seront nécessaires pour la suite de nos calculs.
+		
+		\item Choix du nombre $K$ de valeurs propres via la variance expliquée cumulée :
+		\[
+		R(K) = \frac{\sum_{i=1}^{K} \lambda_i}{\sum_{i=1}^{M} \lambda_i}
+		\]
+		
+		On retient le plus petit $K$ tel que $R(K) \geq 95\%$, garantissant une réduction de dimension significative tout en conservant l'essentiel de l'information.
+		
+		\item Calculer les vecteurs propres grâce aux valeurs propres sélectionnées. Ici on calcule les vecteurs propres de la matrice $C$ avec $I$ la matrice identité :
+		\[
+		\ker(C - \lambda I)v_i \Leftrightarrow (C - \lambda I)v_i = \vec{0} \qquad i \in \{1, \ldots, K\}
+		\]
+		
+		\item Transformer ces vecteurs propres pour obtenir les Eigenfaces :
+		\[
+		\varepsilon_i = X^T v_i \in \mathbb{R}^N \qquad i \in \{1, \ldots, K\}
+		\]
+	\end{itemize}
+	
+	\subsection*{Étape 3 : Projection des images dans la nouvelle base}
+	
+	\begin{itemize}
+		\item Déterminer la projection de chaque image dans la base des Eigenfaces. On cherche à déterminer les valeurs de $\alpha_i$ dans la formule du projeté de l'image :
+		\[
+		I'_k = \Pr_{Vect\{\varepsilon_1,\ldots,\varepsilon_K\}}(I_k) = \sum_{i=1}^{K} \alpha_i \varepsilon_i
+		\quad \text{où} \quad \alpha_i = \langle I_i, \varepsilon_i \rangle = I_i^T \varepsilon_i
+		\]
+		
+		\item On associe chaque image à son vecteur $\alpha_i$.
+		
+		\item On étudie l'erreur entre l'image projetée $I_p$ et l'image de base $I$ grâce à la norme euclidienne de la différence pixel par pixel :
+		\[
+		E(I) = \|I - I_p\|_2 = \sqrt{\sum_{k=1}^{n}(I^k - I_p^k)^2}
+		\]
+	\end{itemize}
+	
+	\subsection*{Étape 4 : Reconnaissance de visages}
+	
+	\begin{itemize}
+		\item On centre la nouvelle image :
+		\[
+		\tilde{I}_n = I_n - \overline{V_m}
+		\]
+		
+		\item On effectue le calcul du projeté de la nouvelle image à tester et on en retire un vecteur $\beta$ associé à cette nouvelle image dans la base des Eigenfaces :
+		\[
+		I'_n = \Pr_{Vect\{\varepsilon_1,\ldots,\varepsilon_K\}}(I_n) = \sum_{i=1}^{K} \beta_i \varepsilon_i
+		\]
+		
+		\item On compare le vecteur $\beta$ de la nouvelle image aux vecteurs $\alpha$ de chaque image projetée de la base de données et on recherche quelle distance admet la plus petite erreur entre les deux vecteurs associés :
+		\[
+		E_k(I_n) = \left\|I_n - I_p^k\right\|_2 = \sqrt{\sum_{k=1}^{n}(I_n - I_p^k)^2}
+		\]
+		
+		\item La distance ayant le plus faible taux d'erreur et en dessous d'un certain seuil $\tau$ sera signe que les deux images correspondent. Si le taux d'erreur est plus élevé que le seuil $\tau$ alors la nouvelle image représentera celle d'un inconnu.
+		
+		\item On calcule le taux de performances avec nos jeux de test :
+		\[
+		T = \frac{\text{Nombre de visages correctement identifiés}}{\text{Nombre total de visage test}}
+		\]
+	\end{itemize}
+	
+	\subsection*{Lien avec la décomposition en valeurs singulières (SVD)}
+	
+	La SVD offre une approche équivalente et numériquement plus stable. En décomposant la matrice centrée $X$ telle que $X = U\Sigma V^T$, les colonnes de $V$ correspondent directement aux vecteurs propres de $X^TX \in \mathbb{R}^{N^2 \times N^2}$. Les eigenfaces sont ainsi obtenus sans calculer explicitement $C$, ce qui évite les erreurs numériques sur les grandes matrices. Ensuite, on sélectionne les eigenfaces en fonction de la matrice $\Sigma$ en ordonnant les plus grandes valeurs propres dans l'ordre décroissant. Ainsi, les vecteurs propres de la matrice $V$ sont sélectionnés en fonction des valeurs propres que l'on choisit dans la matrice $\Sigma$ tel que :
+	\[
+	R(K) = \frac{\sum_{i=1}^{K} \lambda_i}{\sum_{i=1}^{M} \lambda_i}
+	\]
+	
+	La décomposition en valeurs singulières (SVD) nous permet d'éviter un bon nombre de calculs coûteux et lourds et permet ensuite de reprendre l'ACP directement à l'étape~3.
+	
+	% ════════════════════════════════════════════════════════════
+	\chapter{Prétraitement des données}
+	% ════════════════════════════════════════════════════════════
+	
+	Afin de garantir la validité mathématique de l'ACP, l'ensemble des images (base de référence et visages de test) doit impérativement subir un prétraitement strict pour être standardisé. Ce processus est centralisé au sein de la classe \textbf{ImageTools} et repose sur deux opérations fondamentales :
+	
+	\begin{itemize}
+		\item \underline{Conversion en niveaux de gris} \texttt{convertGray()} : Les images d'origine sont transformées en nuances de gris. L'algorithme utilise une formule de pondération colorimétrique alignée sur la perception visuelle humaine de la luminance.
+		
+		Pour chaque pixel, la valeur d'intensité est calculée à partir de ses composantes Rouge (R), Vert (G) et Bleu (B) selon l'équation suivante :
+		\[
+		\text{luminance} = 0{,}299\,R + 0{,}587\,G + 0{,}114\,B
+		\]
+		
+		\item \underline{Normalisation de la résolution} \texttt{resize()} : L'approche vectorielle de l'ACP exige que toutes les images possèdent une taille stricte et identique $N \times N$.
+		
+		Si la résolution de l'image source est trop grande, l'algorithme calcule la moyenne spatiale des blocs de pixels voisins pour les fusionner, réduisant ainsi les dimensions tout en préservant fidèlement la morphologie globale et les traits distinctifs du visage.
+		
+		À l'inverse, si l'image source possède une résolution inférieure à la taille cible, une opération de sur-échantillonnage est appliquée. L'algorithme estime et insère les pixels manquants en calculant mathématiquement une moyenne pondérée à partir des pixels voisins existants.
+		
+		\item \textbf{Centrage des données} \texttt{centerData()} : Après vectorisation, le visage moyen $V_m$ est soustrait à chaque vecteur image. Cette opération est indispensable à la validité mathématique de l'ACP : elle ramène le nuage de points à l'origine et garantit que la matrice de covariance capture uniquement la variance inter-individuelle, sans biais lié à la luminosité moyenne globale.
+	\end{itemize}
+	
+	Il est important de souligner que notre méthode \texttt{resize()} ne recrée pas l'information manquante, mais introduit un flou (perte des hautes fréquences via calcul de moyenne). Une image trop fortement modifiée dégradera de manière significative la précision de l'ACP et faussera les calculs de distance euclidienne. Par conséquent, pour garantir la robustesse du système, il est recommandé à l'utilisateur d'insérer seulement des images proches de la taille de nos images de la base de référence.
+	
+	% ════════════════════════════════════════════════════════════
+	\chapter{Analyse UML \& IHM}
+	% ════════════════════════════════════════════════════════════
+	
+	\section{Diagramme de cas d'utilisation}
+	
+	\textit{Voir figure~\ref{fig:usecase}}
+	
+	Le diagramme de cas d'utilisation est une abstraction du fonctionnement du système. Il permet donc de définir, d'une manière générale, ce que chaque partie fait.
+	
+	L'utilisateur, pour retrouver le nom de la personne présente dans l'image, doit l'insérer dans l'application ; si le modèle ne détecte aucun visage, il lui demande d'insérer une autre image.
+	
+	Le modèle effectue un pré-traitement sur l'image insérée par l'utilisateur (redimensionnement si besoin, modification de la coloration, etc.). Ensuite, après les calculs mathématiques nécessaires, il renvoie le nom de la personne la plus probable d'être présente dans l'image insérée, après comparaison avec la dataset.
+	
+	On note bien que le modèle doit refaire le calcul des eigenfaces dans le cas où toute modification est faite sur la dataset.
+	
+	Seul un administrateur pourra lire et modifier la dataset, qui se trouve dans le code source.
+	
+	\section{Diagramme de classe}
+	
+	\textit{Voir figure~\ref{fig:classes}}
+	
+	Le diagramme de classes proposé repose sur une séparation claire des responsabilités, chaque classe ayant un rôle bien défini dans le système.
+	
+	La classe \textbf{Person} représente les individus de la base de référence. Elle regroupe les informations d'identité (\textit{id}, \textit{prénom}, \textit{nom}) ainsi que le chemin vers le dossier contenant ses images d'entraînement. C'est l'entité métier centrale du système : c'est elle qui est retournée en résultat lors d'une identification réussie.
+	
+	La classe \textbf{Image} encapsule les données brutes d'une image : ses dimensions (\textit{width}, \textit{height}) et son tableau de pixels (\textit{pixel: double[]}) contenant « la valeur de gris » de chaque pixel. Elle constitue l'unité de traitement qui circule entre les différentes couches du système, de la lecture sur disque jusqu'à la vectorisation.
+	
+	La classe \textbf{DataSet} joue le rôle de conteneur de la base de référence. Elle agrège la liste des images et des personnes chargées, et stocke les résultats de l'entraînement : le visage moyen (\textit{meanFace}), les eigenfaces (\textit{eigenFaces}) et les données centrées (\textit{images}). C'est l'objet qui est passé au \textbf{FaceRecognizer} pour lui permettre d'effectuer les identifications.
+	
+	La classe \textbf{ImageTools} regroupe toutes les opérations de prétraitement des images. Elle est responsable de la conversion en niveaux de gris, du redimensionnement à la taille standard $N \times N$, de la vectorisation (passage de la matrice image au vecteur de $\mathbb{R}^n$) et de l'opération inverse. Ces opérations sont nécessaires avant tout calcul mathématique et constituent la phase de normalisation des données.
+	
+	La classe \textbf{MathsTools} centralise l'ensemble des opérations mathématiques correspondant aux étapes de l'ACP. Elle permet de calculer le visage moyen, de centrer les données, de calculer la matrice de covariance, d'en extraire les vecteurs propres pour construire les eigenfaces, de projeter un vecteur dans le sous-espace réduit, et enfin de calculer la distance euclidienne entre deux vecteurs de caractéristiques. Chaque méthode correspond à une étape précise du parcours mathématique.
+	
+	La classe \textbf{FaceRecognizer} est la classe centrale du système. Elle orchestre l'ensemble du processus en s'appuyant sur \textbf{ImageTools} et \textbf{MathsTools} via des relations de dépendance. Elle expose deux opérations principales : \texttt{train()} qui déclenche la phase d'entraînement en construisant les eigenfaces à partir du DataSet, et \texttt{identifyPerson()} qui prend une image test en entrée, la projette dans le sous-espace des eigenfaces et retourne la \textbf{Person} la plus proche selon la distance minimale, ou \texttt{null} si aucun visage ne dépasse le seuil de reconnaissance défini par l'attribut \textit{threshold}.
+	
+	\section{Diagramme de séquence}
+	
+	\textit{Voir figure~\ref{fig:sequence}}
+	
+	Le diagramme de séquence décrit le déroulement complet du processus de reconnaissance faciale, depuis l'action de l'utilisateur jusqu'à l'affichage du résultat.
+	
+	L'interaction débute lorsque l'\textbf{Utilisateur} charge une image test via l'\textbf{IHM}. Celle-ci transmet immédiatement la demande au \textbf{Système} en lui demandant de charger la base d'images de référence.
+	
+	Le \textbf{Système} enchaîne ensuite une série de traitements internes séquentiels. D'abord la phase de prétraitement : conversion en niveaux de gris puis vectorisation des images, transformant chaque image matricielle en un vecteur de $\mathbb{R}^n$. Vient ensuite la phase de construction de l'espace eigenfaces : calcul du visage moyen, centrage des données, calcul de la matrice de covariance, puis extraction des eigenfaces via la décomposition SVD.
+	
+	Une fois la base réduite construite, le \textbf{Système} entre dans la phase de reconnaissance : projection de l'image test dans le sous-espace des eigenfaces, projection de l'ensemble de la base de référence, puis calcul des distances euclidiennes entre le vecteur projeté du visage test et ceux de chaque image de référence.
+	
+	Le \textbf{Système} retourne ensuite à l'\textbf{IHM} l'identité probable, correspondant à la distance minimale calculée. L'\textbf{IHM} affiche enfin le résultat à l'\textbf{Utilisateur}.
+	
+	Ce diagramme met en évidence que l'ensemble des traitements mathématiques est encapsulé dans le Système, l'IHM jouant uniquement un rôle de relais entre l'utilisateur et le cœur algorithmique.
+	
+	\section{Diagramme d'activité}
+	
+	\textit{Voir figure~\ref{fig:activite}}
+	
+	Le diagramme d'activité décrit le déroulement complet du système en distinguant deux flux bien séparés, ce qui reflète fidèlement le fonctionnement réel de l'algorithme.
+	
+	Le \textbf{flux d'entraînement} (colonne gauche) est exécuté une seule fois, en amont. Il commence par le chargement des images de référence, qui n'ont pas besoin d'être pré-traitées car elles sont déjà de bonnes tailles et déjà en gris, puis les images sont vectorisées. Le système calcule ensuite le visage moyen sur l'ensemble de la base, centre les données en le soustrayant, construit la matrice de covariance et en extrait les vecteurs propres pour obtenir les eigenfaces. L'ensemble de ces résultats est sauvegardé dans le \textbf{DataSet}, qui servira de base à toutes les identifications futures.
+	
+	Le \textbf{flux d'identification} (colonne droite) est exécuté à chaque nouvelle image test. L'image est d'abord prétraitée et vectorisée, puis centrée en lui soustrayant le visage moyen issu du \textbf{DataSet}. Elle est ensuite projetée dans le sous-espace des eigenfaces, ce qui produit un vecteur de caractéristiques. Le système calcule alors la distance entre ce vecteur et ceux de chaque image de référence déjà projetée.
+	
+	Une décision est ensuite prise : si la distance minimale est inférieure au seuil défini, l'individu est identifié et son identité est retournée. Dans le cas contraire, le visage est déclaré inconnu. Dans les deux cas, le résultat est affiché à l'utilisateur.
+	
+	La flèche en pointillés entre les deux flux matérialise la dépendance du flux d'identification vis-à-vis du DataSet produit par l'entraînement.
+	
+	\section{Maquettes IHM}
+	
+	\textit{Voir section~\ref{chap:maquettes}}
+	
+	Pour que l'application soit simple et agréable à utiliser, nous avons créé et testé toutes nos maquettes sur \textbf{Figma}. Au lieu de faire une application classique avec un menu sur le côté, nous avons choisi une structure verticale, bien plus claire. En haut de la page, une barre de navigation permet de basculer facilement entre la comparaison d'images et la gestion de la base de données. Juste en dessous, on trouve une grande zone centrale pour glisser-déposer la photo à analyser. Enfin, les résultats s'affichent tout en bas avec l'image d'origine, un score global de ressemblance, et les trois visages les plus probables de la base alignés horizontalement.
+	
+	Pour garder une vraie cohérence visuelle, nous avons configuré tous nos boutons, nos textes et nos couleurs en suivant précisément la \textbf{charte graphique de CY Tech}. Vous trouverez l'ensemble des maquettes détaillées en Annexe.
+	
+	% ════════════════════════════════════════════════════════════
+	\chapter{Gestion de la base d'images}
+	% ════════════════════════════════════════════════════════════
+	
+	\section{Justification de l'utilisation du dataset}
+	
+	Nous avons utilisé deux jeux de données open sources provenant de Kaggle.
+	
+	\textbf{Dataset de 18 personnes exprimant 7 émotions différentes :}\\
+	\url{https://www.kaggle.com/datasets/tapakah68/facial-emotion-recognition}
+	
+	Ce dataset a été initialement conçu pour la détection des différentes émotions faciales. Cependant, nous l'avons utilisé car il permet de représenter les limites de la reconnaissance faciale primitive, qui peut ne pas reconnaître une même personne lorsque celle-ci exprime des émotions modifiant fortement son visage.
+	
+	L'objectif est donc de pouvoir reconnaître une personne même lorsqu'elle exprime différentes émotions susceptibles d'affecter ses caractéristiques faciales, telles que la distance entre les sourcils, la forme des lèvres, etc. Ces variations peuvent entraîner des résultats différents lors de l'utilisation de l'ACP (Analyse en Composantes Principales).
+	
+	\textbf{Dataset de plus de 5000 personnes différentes :}\\
+	\url{https://www.kaggle.com/datasets/jessicali9530/lfw-dataset}
+	
+	On utilisera ce dataset dans le même contexte afin d'observer l'impact de la variabilité et le nombre des données du dataset sur la précision du modèle.
+	
+	\section{Gestion de la base de données d'images}
+	
+	Nous avons opté pour une structuration simple :
+	
+	\begin{itemize}
+		\item Un fichier CSV reliant chaque identifiant de fichier au nom, à l'âge, au sexe et à l'origine de la personne.
+		\item Le dataset contient plusieurs dossiers dont le nom correspond à l'identifiant de la personne. Chaque dossier contient les images de cette personne, avec les émotions exprimées indiquées dans le nom des fichiers image.
+	\end{itemize}
+	
+	Compte tenu des limites de stockage sur GitHub, le dataset utilisé pour l'étude est stocké sur Google Drive sous forme de fichiers compressés (zip), tout en conservant la même structure que celle décrite ci-dessus :\\
+	\url{https://drive.google.com/drive/folders/1ZGjdPFpfnsb8Jvu34qn6uWfKX1Cj2Oy_?usp=sharing}
+	
+	\section{Gestion des images de test}
+	
+	Nous avons modifié la base initiale en retirant certaines images de plusieurs personnes afin de les placer dans un dossier de test. De plus, certaines images déjà présentes dans la base d'apprentissage ont été réutilisées afin d'évaluer la précision de l'ACP. La structure de la base de données de test reste identique à celle du dataset d'apprentissage.
+	
+	\begin{itemize}
+		\item Pour la \textbf{DataSet0} : 12 images absentes de la base d'apprentissage et 12 images encore présentes dans celle-ci.
+		\item Pour la \textbf{DataSet1} : 150 images absentes de la base d'apprentissage et 450 images encore présentes.
+	\end{itemize}
+	
+	Les datasets de test sont stockés sur GitHub dans le dossier « Tests » sous forme de fichiers compressés (zip) afin de faciliter le transfert et le téléchargement des fichiers.
+	
+	% ════════════════════════════════════════════════════════════
+	\chapter{Organisation de l'équipe}
+	% ════════════════════════════════════════════════════════════
+	
+	Notre équipe est composée de cinq membres aux profils complémentaires : deux étudiants en GM, Emma et Tilio, et trois étudiants en GI, Franck, Esteban et Younes.
+	
+	Dès le lancement du projet, une répartition naturelle des tâches s'est mise en place en fonction des spécialités de chacun. Emma et Tilio se sont concentrés sur la compréhension et la formalisation des aspects mathématiques du problème. Ils ont analysé le principe de l'ACP, identifié les étapes clés (centrage des données, calcul des eigenfaces, projection dans le sous-espace réduit, \ldots) et ont rédigé la description mathématique présentée en section~2.
+	
+	En parallèle, Franck, Esteban et Younes se sont chargés de la conception logicielle. Ils ont produit l'ensemble des diagrammes UML du système : le diagramme de cas d'usage, le diagramme de classes, le diagramme de séquence et le diagramme d'activité, présentés en section~4. Ils ont également pris en charge la recherche et la justification du dataset utilisé.
+	
+	Une fois cette première phase terminée, les deux groupes ont mis en commun leurs travaux. La description des étapes mathématiques réalisée par les GM a directement guidé la structuration du diagramme de classes, notamment la définition des méthodes de la classe \textbf{MathsTools}, dont chaque méthode correspond à une étape précise décrite en section~2.
+	
+	Cette organisation a permis à chaque membre de contribuer selon ses points forts tout en maintenant une cohérence globale entre la partie mathématique et la partie informatique du projet.
+	
+	De plus, afin de faciliter la communication et d'assurer un suivi rigoureux, l'équipe s'appuie sur un écosystème d'outils collaboratifs. La co-rédaction des livrables et la centralisation des rapports s'effectuent via Google Docs, tandis que la conception de la maquette de l'IHM est développée sur Figma. Pour le suivi des tâches nous utiliserons un tableau de bord numérique partagé sur Trello. Enfin, le versioning, la revue de code et le partage des sources sont intégralement hébergés sur un dépôt GitHub, garantissant un historique propre, structuré et transparent de nos développements informatiques.
+	
+	% ════════════════════════════════════════════════════════════
+	\chapter{Figures}
+	% ════════════════════════════════════════════════════════════
+	
+	\begin{figure}[H]
+		\hspace*{-2cm}
+		\includegraphics[width=20cm]{fig_usecase.png}
+		\caption{Diagramme de cas d'utilisation du système de reconnaissance faciale}
+		\label{fig:usecase}
+	\end{figure}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\textwidth]{fig_classes.png}
+		\caption{Diagramme des classes du système de reconnaissance faciale}
+		\label{fig:classes}
+	\end{figure}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.85\textwidth]{fig_sequence.png}
+		\caption{Diagramme de séquence du système de reconnaissance faciale}
+		\label{fig:sequence}
+	\end{figure}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.85\textwidth]{fig_activite.png}
+		\caption{Diagramme d'activité du système de reconnaissance faciale}
+		\label{fig:activite}
+	\end{figure}
+	
+	% ════════════════════════════════════════════════════════════
+	\chapter{Maquettes IHM}
+	\label{chap:maquettes}
+	% ════════════════════════════════════════════════════════════
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\textwidth]{maquette_ihm.png}
+		\caption{Maquettes IHM — écrans de l'application de reconnaissance faciale}
+		\label{fig:maquettes}
+	\end{figure}
+	
+\end{document}
