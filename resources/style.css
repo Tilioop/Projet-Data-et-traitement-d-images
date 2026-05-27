@@ -1,0 +1,106 @@
+/* Palette CY : vert #3d8c40 | jaune #f0c030 */
+
+.root {
+    -fx-font-family: "Segoe UI", Arial, sans-serif;
+    -fx-font-size: 13px;
+}
+
+/* FooterBar */
+.footer-bar {
+    -fx-background-color: #3d8c40;
+}
+
+.footer-label {
+    -fx-text-fill: white;
+    -fx-font-size: 11px;
+}
+
+/* NavBar */
+.nav-bar {
+    -fx-background-color: #3d8c40;
+}
+
+.nav-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: white;
+    -fx-font-size: 14px;
+    -fx-cursor: hand;
+}
+
+.nav-active {
+    -fx-background-color: #f0c030;
+    -fx-text-fill: #222222;
+    -fx-font-weight: bold;
+}
+
+/* HomeView */
+.drop-zone {
+    -fx-background-color: #e8f5e9;
+    -fx-border-color: #3d8c40;
+    -fx-border-width: 2;
+    -fx-border-style: dashed;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.drop-label {
+    -fx-text-fill: #3d8c40;
+    -fx-font-size: 15px;
+}
+
+.btn-identifier {
+    -fx-background-color: #3d8c40;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-background-radius: 4;
+    -fx-padding: 8 24 8 24;
+}
+
+.btn-identifier:disabled {
+    -fx-background-color: #aaaaaa;
+}
+
+/* ResultView */
+.result-title, .db-title {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #3d8c40;
+}
+
+.result-card {
+    -fx-background-color: #fffde7;
+    -fx-border-color: #f0c030;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 12 16 12 16;
+}
+
+.card-rank {
+    -fx-font-weight: bold;
+}
+
+.card-pct {
+    -fx-text-fill: #3d8c40;
+    -fx-font-weight: bold;
+}
+
+/* DatabaseView */
+.db-row {
+    -fx-background-color: #e8f5e9;
+    -fx-background-radius: 6;
+    -fx-padding: 10 14 10 14;
+}
+
+.db-id {
+    -fx-font-weight: bold;
+    -fx-text-fill: #3d8c40;
+}
+
+.db-path {
+    -fx-text-fill: #888888;
+}
+
+.db-empty {
+    -fx-text-fill: #888888;
+}
