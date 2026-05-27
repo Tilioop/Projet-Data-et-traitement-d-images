@@ -38,12 +38,15 @@ public class FaceRecognizer {
             matrix[i] = ImageTools.vectorize(gray);
         }
 
-        // Compute and store mean face + eigenfaces in dataset
+        // Compute and store mean face in dataset
         double[] mean = MathsTools.calculateMeanFace(matrix);
         dataset.setMeanFace(mean);
 
+        // Compute covariance matrix
         double[][] centered = MathsTools.centerData(matrix, mean);
         double[][] cov = MathsTools.calculateCov(centered);
+
+        // Compute and store eigenfaces in dataset
         double[][] eigenFaces = MathsTools.calculateEigenFaces(cov);
         dataset.setEigenFaces(eigenFaces);
 
@@ -52,7 +55,6 @@ public class FaceRecognizer {
         trainingLabels = new Person[n];
         for (int i = 0; i < n; i++) {
             trainingProjections[i] = MathsTools.project(centered[i], eigenFaces);
-            // Images and people are assumed to be loaded in matching order
             trainingLabels[i] = people.get(i % people.size());
         }
     }
@@ -81,7 +83,6 @@ public class FaceRecognizer {
                 best = trainingLabels[i];
             }
         }
-
         return minDist <= threshold ? best : null;
     }
 }
