@@ -28,6 +28,8 @@ import javax.imageio.ImageIO;
  * <p>The fields {@link #meanFace} and {@link #eigenFaces} are {@code null} until
  * {@link FaceRecognizer#train()} populates them via the setters.
  */
+
+
 public class DataSet {
 
     private double[][] eigenFaces;
@@ -46,6 +48,8 @@ public class DataSet {
      * @throws IOException if the directory does not exist, contains no
      *                     recognisable images, or a file cannot be read
      */
+    
+    
     public DataSet(String sPath) throws IOException {
         this.images = new ArrayList<>();
         this.people = new ArrayList<>();
@@ -56,13 +60,21 @@ public class DataSet {
         }
 
         // Accept jpg / jpeg / png; sort alphabetically for reproducibility
-        File[] files = dir.listFiles(f -> f.getName().toLowerCase().endsWith(".jpg") || f.getName().toLowerCase().endsWith(".png") || f.getName().toLowerCase().endsWith(".jpeg"));
+        File[] files = dir.listFiles(
+        		f -> f.getName().toLowerCase().endsWith(".jpg") || 
+        		f.getName().toLowerCase().endsWith(".png") || 
+        		f.getName().toLowerCase().endsWith(".jpeg")
+        		);
+        
+        // In case no image file is found 
         if (files == null || files.length == 0){
             throw new IOException("No images found in: " + sPath);
         }
 
         Arrays.sort(files, Comparator.comparing(File::getName));
 
+        
+        
         // One Person per unique firstname+lastname; id auto-incremented
         Map<String, Person> personMap = new LinkedHashMap<>();
         int personIdCounter = 0;
@@ -71,10 +83,12 @@ public class DataSet {
             // Parse filename: firstname_lastname_XXXX.ext
             String baseName = f.getName().replaceAll("\\.[^.]+$", "");
             String[] parts  = baseName.split("_");
+            
             if (parts.length < 3) {
                 System.err.println("Unrecognised filename, skipped: " + f.getName());
                 continue;
             }
+            
             String firstname = capitalize(parts[0]);
             String lastname  = capitalize(parts[1]);
             String key       = firstname + "_" + lastname;
@@ -94,7 +108,9 @@ public class DataSet {
                 continue;
             }
 
-            int w = bImg.getWidth(), h = bImg.getHeight();
+            int w = bImg.getWidth();
+            int h = bImg.getHeight();
+            
             double[][] pixels = new double[h][w];
             for (int row = 0; row < h; row++){
                 for (int col = 0; col < w; col++){
@@ -104,7 +120,7 @@ public class DataSet {
             this.images.add(new Image(person.getId(), w, h, pixels));
         }
 
-        System.out.printf("DataSet loaded: %d images, %d persons.%n",
+        System.out.printf("DataSet loaded: %d images, %d individuals.%n",
                 images.size(), people.size());
     }
 
@@ -156,6 +172,7 @@ public class DataSet {
      * @return formatted string representation
      */
     @Override
+    
     public String toString() {
         return "DataSet{people=" + people.size() + ", images=" + images.size() + "}";
     }

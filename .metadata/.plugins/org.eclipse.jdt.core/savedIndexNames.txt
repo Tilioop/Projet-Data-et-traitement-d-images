@@ -1,0 +1,2 @@
+INDEX VERSION 1.134+/home/yxro/ING1/projetFacialReco/Projet-Data-et-traitement-d-images/.metadata/.plugins/org.eclipse.jdt.core
+1865797976.index

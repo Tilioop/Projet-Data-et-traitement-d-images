@@ -14,6 +14,7 @@ package app;
  * it matches {@link Person#getId()} for training images, and is {@code 0}
  * for synthetic images produced by {@link tools.ImageTools#matrix}.
  */
+
 public class Image {
 
     private int id;
