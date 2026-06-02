@@ -82,7 +82,7 @@ public class DataSet {
 
     /** Constructeur par défaut → Tests/ImagesTest1 */
     public DataSet() throws IOException {
-        this("Tests/ImagesTest1");
+        this("DataSets/DataSet0/original");
     }
 
     // ──────────────────────────────────────────────────────────────

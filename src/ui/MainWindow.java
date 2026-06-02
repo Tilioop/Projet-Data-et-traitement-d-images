@@ -68,7 +68,7 @@ public class MainWindow {
         Task<Void> task = new Task<>() {
             @Override
             protected Void call() throws Exception {
-                dataset    = new DataSet("Tests/ImagesTest1");
+                dataset    = new DataSet("DataSets/DataSet1/original");
                 recognizer = new FaceRecognizer(dataset, THRESHOLD);
                 recognizer.train();
                 return null;
