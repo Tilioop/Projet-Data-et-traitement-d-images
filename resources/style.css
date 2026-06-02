@@ -1,106 +1,286 @@
-/* Palette CY : vert #3d8c40 | jaune #f0c030 */
+/* ============================================================
+   Palette :
+     Turquoise actif  : #4FD1C5
+     Turquoise foncé  : #319795
+     Fond fenêtre     : #F8F9FA
+     Texte principal  : #1A202C
+     Texte secondaire : #718096
+     Texte hint       : #A0AEC0
+     Footer           : #2D3748
+     Vert badge       : bg #E6FFFA  |  texte #234E52
+     Bleu bordure drop: #BEE3F8
+   ============================================================ */
 
+/* ── Global ─────────────────────────────────────────────────── */
 .root {
-    -fx-font-family: "Segoe UI", Arial, sans-serif;
+    -fx-font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     -fx-font-size: 13px;
+    -fx-background-color: #F8F9FA;
 }
 
-/* FooterBar */
-.footer-bar {
-    -fx-background-color: #3d8c40;
-}
-
-.footer-label {
-    -fx-text-fill: white;
-    -fx-font-size: 11px;
-}
-
-/* NavBar */
+/* ── NavBar ──────────────────────────────────────────────────── */
 .nav-bar {
-    -fx-background-color: #3d8c40;
+    -fx-background-color: white;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 0 0 1 0;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 6, 0, 0, 2);
 }
 
+/* Logo deux cercles */
+.logo-outer {
+    -fx-fill: #FFFF00;
+}
+.logo-inner {
+    -fx-fill: #00BFFF;
+    -fx-stroke: white;
+    -fx-stroke-width: 1.5;
+}
+
+/* Textes marque */
+.nav-brand-title {
+	-fx-padding: 6 0 0 0;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1A202C;
+}
+.nav-brand-pca {
+	-fx-padding: 6 0 0 0;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #4FD1C5;
+}
+.nav-brand-sub {
+    -fx-font-size: 10px;
+    -fx-text-fill: #A0AEC0;
+}
+
+/* Boutons navigation */
 .nav-btn {
     -fx-background-color: transparent;
-    -fx-text-fill: white;
-    -fx-font-size: 14px;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 20;
+    -fx-background-radius: 20;
+    -fx-text-fill: #4A5568;
+    -fx-font-size: 12px;
+    -fx-font-weight: 500;
+    -fx-padding: 6 18 6 18;
     -fx-cursor: hand;
 }
-
+.nav-btn:hover {
+    -fx-background-color: #EDF2F7;
+}
 .nav-active {
-    -fx-background-color: #f0c030;
-    -fx-text-fill: #222222;
-    -fx-font-weight: bold;
-}
-
-/* HomeView */
-.drop-zone {
-    -fx-background-color: #e8f5e9;
-    -fx-border-color: #3d8c40;
-    -fx-border-width: 2;
-    -fx-border-style: dashed;
-    -fx-border-radius: 8;
-    -fx-background-radius: 8;
-}
-
-.drop-label {
-    -fx-text-fill: #3d8c40;
-    -fx-font-size: 15px;
-}
-
-.btn-identifier {
-    -fx-background-color: #3d8c40;
+    -fx-background-color: #4FD1C5;
+    -fx-border-color: #4FD1C5;
     -fx-text-fill: white;
     -fx-font-weight: bold;
-    -fx-background-radius: 4;
-    -fx-padding: 8 24 8 24;
+}
+.nav-active:hover {
+    -fx-background-color: #319795;
+    -fx-border-color: #319795;
 }
 
-.btn-identifier:disabled {
-    -fx-background-color: #aaaaaa;
+/* Badge statut */
+.status-badge {
+    -fx-background-color: #E6FFFA;
+    -fx-background-radius: 20;
+    -fx-padding: 4 12 4 12;
+}
+.status-dot {
+    -fx-text-fill: #38A169;
+    -fx-font-size: 10px;
+}
+.status-text {
+    -fx-text-fill: #234E52;
+    -fx-font-size: 11px;
+    -fx-font-weight: 500;
 }
 
-/* ResultView */
-.result-title, .db-title {
-    -fx-font-size: 18px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #3d8c40;
+/* ── FooterBar ───────────────────────────────────────────────── */
+.footer-bar {
+    -fx-background-color: #2D3748;
+}
+.footer-label-light {
+    -fx-text-fill: #CBD5E0;
+    -fx-font-size: 11px;
+}
+.footer-label-muted {
+    -fx-text-fill: #718096;
+    -fx-font-size: 10px;
 }
 
-.result-card {
-    -fx-background-color: #fffde7;
-    -fx-border-color: #f0c030;
+/* ── HomeView ────────────────────────────────────────────────── */
+.home-view {
+    -fx-background-color: #F8F9FA;
+}
+
+/* Badge algo */
+.algo-badge {
+    -fx-background-color: #EBF8FF;
+    -fx-border-color: #BEE3F8;
     -fx-border-width: 1;
-    -fx-border-radius: 6;
-    -fx-background-radius: 6;
-    -fx-padding: 12 16 12 16;
+    -fx-border-radius: 20;
+    -fx-background-radius: 20;
+    -fx-padding: 4 14 4 14;
+}
+.badge-text {
+    -fx-text-fill: #2B6CB0;
+    -fx-font-size: 11px;
+    -fx-font-weight: 500;
+}
+.badge-tag {
+    -fx-background-color: #BEE3F8;
+    -fx-text-fill: #2C5282;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 4;
+    -fx-padding: 1 6 1 6;
 }
 
-.card-rank {
+/* Titre */
+.home-title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #2D3748;
+}
+.home-sub {
+    -fx-font-size: 14px;
+    -fx-text-fill: #718096;
+}
+
+/* Carte drop zone */
+.drop-card {
+    -fx-background-color: white;
+    -fx-border-color: #BEE3F8;
+    -fx-border-style: dashed;
+    -fx-border-width: 2;
+    -fx-border-radius: 16;
+    -fx-background-radius: 16;
+    -fx-effect: dropshadow(gaussian, rgba(79,209,197,0.10), 20, 0, 0, 6);
+}
+.drop-card:drag-over {
+    -fx-border-color: #4FD1C5;
+    -fx-background-color: #F0FFFE;
+}
+
+/* Icône upload */
+.upload-icon-btn {
+    -fx-background-color: #4FD1C5;
+    -fx-background-radius: 14;
+}
+.upload-arrow {
+    -fx-text-fill: white;
+    -fx-font-size: 22px;
     -fx-font-weight: bold;
 }
 
-.card-pct {
-    -fx-text-fill: #3d8c40;
+/* Textes drop */
+.drop-main-label {
+    -fx-font-size: 14px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #2D3748;
+}
+.drop-sub-label {
+    -fx-font-size: 12px;
+    -fx-text-fill: #A0AEC0;
+}
+.drop-hint {
+    -fx-font-size: 11px;
+    -fx-text-fill: #A0AEC0;
+}
+
+/* Bouton sélectionner */
+.btn-select {
+    -fx-background-color: #4FD1C5;
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
     -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 9 28 9 28;
+    -fx-cursor: hand;
+}
+.btn-select:hover {
+    -fx-background-color: #319795;
 }
 
-/* DatabaseView */
-.db-row {
-    -fx-background-color: #e8f5e9;
-    -fx-background-radius: 6;
-    -fx-padding: 10 14 10 14;
-}
-
-.db-id {
+/* Bouton identifier */
+.btn-identifier {
+    -fx-background-color: #319795;
+    -fx-text-fill: white;
+    -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: #3d8c40;
+    -fx-background-radius: 8;
+    -fx-padding: 10 36 10 36;
+    -fx-cursor: hand;
+}
+.btn-identifier:hover {
+    -fx-background-color: #2C7A7B;
+}
+.btn-identifier:disabled {
+    -fx-background-color: #CBD5E0;
 }
 
-.db-path {
-    -fx-text-fill: #888888;
+/* Exemples */
+.examples-label {
+    -fx-font-size: 13px;
+    -fx-text-fill: #718096;
 }
+.sample-face {
+    -fx-border-color: white;
+    -fx-border-width: 2;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 5, 0, 0, 2);
+    -fx-cursor: hand;
+}
+.sample-face:hover {
+    -fx-border-color: #4FD1C5;
+    -fx-border-width: 2.5;
+}
+.face-1 { -fx-background-color: linear-gradient(to bottom, #718096, #4A5568); }
+.face-2 { -fx-background-color: linear-gradient(to bottom, #975A16, #744210); }
+.face-3 { -fx-background-color: linear-gradient(to bottom, #553C9A, #44337A); }
+.face-4 { -fx-background-color: linear-gradient(to bottom, #CBD5E0, #A0AEC0); }
 
-.db-empty {
-    -fx-text-fill: #888888;
+/* ── ResultView ──────────────────────────────────────────────── */
+.result-view    { -fx-background-color: #F8F9FA; }
+.result-title   { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #2D3748; }
+.query-label    { -fx-font-size: 11px; -fx-text-fill: #A0AEC0; }
+
+.result-left {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 10, 0, 0, 3);
 }
+.result-card {
+    -fx-background-color: white;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 6, 0, 0, 2);
+}
+.card-rank  { -fx-font-weight: bold; -fx-font-size: 13px; -fx-text-fill: #2D3748; }
+.card-bar   { -fx-accent: #4FD1C5; }
+.card-pct   { -fx-text-fill: #319795; -fx-font-weight: bold; }
+
+/* ── DatabaseView ────────────────────────────────────────────── */
+.db-view  { -fx-background-color: #F8F9FA; }
+.db-title { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #2D3748; }
+.db-list  { -fx-background-color: transparent; }
+.db-row   {
+    -fx-background-color: white;
+    -fx-background-radius: 8;
+    -fx-border-color: #EDF2F7;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.04), 4, 0, 0, 1);
+}
+.db-row:hover { -fx-background-color: #F0FFFE; }
+.db-id    { -fx-font-weight: bold; -fx-text-fill: #4FD1C5; }
+.db-name  { -fx-text-fill: #2D3748; }
+.db-path  { -fx-text-fill: #A0AEC0; -fx-font-size: 11px; }
+.db-empty { -fx-text-fill: #A0AEC0; }
