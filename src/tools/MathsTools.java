@@ -1,11 +1,12 @@
 package tools;
-
+import org.ejml.simple.SimpleMatrix;
 public class MathsTools {
 
-    // ──────────────────────────────────────────────────────────────
-    // 1. Visage moyen
-    // ──────────────────────────────────────────────────────────────
-
+    /**
+     * Calculate the mean vector of each images of the dataset
+     * @param images : 2D table : each row is a flattened image
+     * @return mean vector (lenght = number of pixels)
+     */
     public static double[] calculateMeanFace(double[][] images) {
         int M  = images.length;
         int N2 = images[0].length;
@@ -18,10 +19,12 @@ public class MathsTools {
         return mean;
     }
 
-    // ──────────────────────────────────────────────────────────────
-    // 2. Centrage
-    // ──────────────────────────────────────────────────────────────
-
+    /**
+     * Center the data by substracting the mean vector on each image.
+     * @param images : 2D table of the flattened images
+     * @param mean : mean vector calculated by the calculateMeanFace function
+     * @return 2D table centered
+     */
     public static double[][] centerData(double[][] images, double[] mean) {
         int M  = images.length;
         int N2 = images[0].length;
@@ -32,10 +35,11 @@ public class MathsTools {
         return centered;
     }
 
-    // ──────────────────────────────────────────────────────────────
-    // 3. Matrice de covariance réduite  C = (1/M) · X · Xᵀ  (M×M)
-    // ──────────────────────────────────────────────────────────────
-
+    /**
+     * Calculate the covariance matrix of the centerd data.
+     * @param dataCentered : centered data (from centerData)
+     * @return square covariance matrix
+     */
     public static double[][] calculateCov(double[][] dataCentered) {
         int M  = dataCentered.length;
         int N2 = dataCentered[0].length;
@@ -53,32 +57,35 @@ public class MathsTools {
         return cov;
     }
 
-    // ──────────────────────────────────────────────────────────────
-    // 4a. Signature conservée (espace réduit M×M)
-    // ──────────────────────────────────────────────────────────────
-
+    /**
+     * Calculate the eigenfaces (main eigenvectors) from the covariance matrix.
+     * @param covariance : covariance matrix
+     * @return 2D table of the eigenfaces (each row = an eigenvector)
+     */
     public static double[][] calculateEigenFaces(double[][] covariance) {
         EigenResult er = powerIteration(covariance);
         return er.vectors;   // K × M dans l'espace réduit
     }
-
-    // ──────────────────────────────────────────────────────────────
-    // 4b. Eigenfaces finales dans l'espace image (K × N²)
-    // ──────────────────────────────────────────────────────────────
-
+    
+    /**
+     * Calculate the eigenfaces from the centered data
+     * @param dataCentered : centered data (from centerData)
+     * @param covariance : covariance matrix (from calculateCov)
+     * @return 2D table of the centered eigenfaces (each row = a centered eigenvector)
+     */
     public static double[][] calculateEigenFacesFromCentered(double[][] dataCentered,
                                                               double[][] covariance) {
         int M  = dataCentered.length;
         int N2 = dataCentered[0].length;
 
-        // Vecteurs propres de C (K × M) + valeurs propres pour choisir K
+        // eigenvectors of C (K × M) + eigenvalues to chose K
         EigenResult er = powerIteration(covariance);
         double[][] smallVecs = er.vectors;   // K × M
         int K = smallVecs.length;
 
         System.out.printf("  → K = %d eigenfaces retenues (95%% variance).%n", K);
 
-        // Remontée : ε_i = Xᵀ · v_i  puis normalisation L2
+        // Calculate : ε_i = Xᵀ · v_i  then normalize L2
         double[][] eigenFaces = new double[K][N2];
         for (int i = 0; i < K; i++) {
             for (int k = 0; k < N2; k++) {
@@ -92,10 +99,12 @@ public class MathsTools {
         return eigenFaces;
     }
 
-    // ──────────────────────────────────────────────────────────────
-    // 5. Projection
-    // ──────────────────────────────────────────────────────────────
-
+    /**
+     * Project a vector in the eigenfaces space.
+     * @param vector : centered flattened image
+     * @param eigenFaces : eigenfaces calculated
+     * @return projection's coordonates (weigh vectors)
+     */
     public static double[] project(double[] vector, double[][] eigenFaces) {
         int K = eigenFaces.length;
         double[] weights = new double[K];
@@ -108,10 +117,12 @@ public class MathsTools {
         return weights;
     }
 
-    // ──────────────────────────────────────────────────────────────
-    // 6. Distance euclidienne
-    // ──────────────────────────────────────────────────────────────
-
+    /**
+     * Calculate the euclidiean distance between two vectors.
+     * @param v1 : first vector
+     * @param v2 : second vector
+     * @return euclidean distance
+     */
     public static double calculateDistance(double[] v1, double[] v2) {
         double sum = 0.0;
         for (int i = 0; i < v1.length; i++) {
@@ -120,19 +131,16 @@ public class MathsTools {
         }
         return Math.sqrt(sum);
     }
-
-    // ══════════════════════════════════════════════════════════════
-    //  Power Iteration avec déflation + sélection K correcte
-    // ══════════════════════════════════════════════════════════════
+    //  ───── Power Iteration with deflation + correct K selection ─────
 
     private static class EigenResult {
-        double[]   values;   // valeurs propres triées décroissant
-        double[][] vectors;  // K × M vecteurs propres correspondants
+        double[]   values;   // eigenvalues sorted in a descending way
+        double[][] vectors;  // K × M correspondants eigenvectors 
     }
 
     /**
-     * Extrait TOUS les vecteurs propres significatifs par power iteration + déflation,
-     * puis sélectionne les K premiers couvrant 95% de la variance.
+     * Extract EVERY significants eigenvectors by power iteration + deflation,
+     * then select the K first that cover 95% of the variance.
      */
     private static EigenResult powerIteration(double[][] A) {
         int M = A.length;
@@ -144,12 +152,12 @@ public class MathsTools {
         java.util.Random rng = new java.util.Random(0);
 
         for (int k = 0; k < M; k++) {
-            // Vecteur initial reproductible
+            // Initial reproductible vector
             double[] v = new double[M];
             for (int i = 0; i < M; i++) v[i] = rng.nextDouble() - 0.5;
             normalize(v);
 
-            // Power iteration — 200 itérations, convergence quasi-garantie
+            // Power iteration on 200 iterations, the method converge
             double lambda = 0.0;
             for (int iter = 0; iter < 200; iter++) {
                 double[] w = matVec(B, v);
@@ -162,13 +170,13 @@ public class MathsTools {
             allValues[k]  = lambda;
             allVectors[k] = v.clone();
 
-            // Déflation : retire la composante trouvée
+            // Deflation : delete the found composante
             for (int i = 0; i < M; i++)
                 for (int j = 0; j < M; j++)
                     B[i][j] -= lambda * v[i] * v[j];
         }
 
-        // Sélection K via variance cumulée ≥ 95%  (sur les valeurs propres réelles)
+        // Select K with cumulated variance ≥ 95%  (on the real eigenvalues)
         double total = 0.0;
         for (double ev : allValues) if (ev > 0) total += ev;
 
@@ -189,7 +197,7 @@ public class MathsTools {
         return result;
     }
 
-    // ── Utilitaires ───────────────────────────────────────────────
+    // ── Utilities ───────────────────────────────────────────────
 
     private static double[] matVec(double[][] A, double[] v) {
         int n = A.length;
