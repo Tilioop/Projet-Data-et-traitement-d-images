@@ -136,6 +136,7 @@ public class FaceRecognizer {
      * @param topN nombre de résultats souhaités
      * @return liste de Match (taille ≤ topN)
      */
+    
     public List<Match> getTopMatches(Image img, int topN) {
         if (trainingProjections == null) {
             throw new IllegalStateException("Le modèle n'a pas été entraîné. Appelez train() d'abord.");
