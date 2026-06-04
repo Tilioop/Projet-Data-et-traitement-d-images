@@ -3,8 +3,6 @@ package app;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.*;
 import javax.imageio.ImageIO;
 
@@ -61,24 +59,6 @@ public class DataSet {
             throw new IOException("Directory not found: " + sPath);
         }
 
-<<<<<<< HEAD
-        // Tri alphabétique pour un ordre reproductible
-        // Peut recuperer les images et les images dans des fichiers
-        
-        File[] files = Files.walk(dir.toPath())
-                .filter(Files::isRegularFile)
-                .map(Path::toFile)
-                .filter(f -> f.getName().toLowerCase().endsWith(".jpg")  ||
-                             f.getName().toLowerCase().endsWith(".jpeg") ||
-                             f.getName().toLowerCase().endsWith(".png"))
-                .sorted(Comparator.comparing(File::getAbsolutePath))
-                .toArray(File[]::new);
-        
-        
-        
-        if (files == null || files.length == 0)
-            throw new IOException("Aucune image trouvée dans : " + sPath);
-=======
         // Accept jpg / jpeg / png; sort alphabetically for reproducibility
         File[] files = dir.listFiles(
         		f -> f.getName().toLowerCase().endsWith(".jpg") || 
@@ -90,7 +70,6 @@ public class DataSet {
         if (files == null || files.length == 0){
             throw new IOException("No images found in: " + sPath);
         }
->>>>>>> backend
 
         Arrays.sort(files, Comparator.comparing(File::getName));
 
