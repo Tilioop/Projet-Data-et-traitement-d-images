@@ -2,6 +2,7 @@ package ui.views;
 
 import java.io.File;
 import java.io.FileWriter;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
@@ -28,15 +29,20 @@ public class DatabaseView {
     private final HBox root;
 
     // References mutables pour mise a jour dynamique
+    private final DataSet           dataset;
     private final List<Person>      people;
     private final VBox              list;
     private final Label             countVisages;
     private final Label             subtitle;
     private final Label             btnSupprimer;
     private final List<Person>      selected = new ArrayList<>();
+    private final Runnable          onModelRefresh;
 
-    public DatabaseView(List<Person> people, Window owner) {
-        this.people = people;
+    public DatabaseView(DataSet dataset, Window owner, Runnable onModelRefresh) {
+        if (dataset == null) throw new IllegalArgumentException("dataset is null");
+        this.dataset = dataset;
+        this.people = dataset.getPeople();
+        this.onModelRefresh = onModelRefresh;
 
         // ── Bandeau gauche ───────────────────────────────────────────
 
@@ -128,7 +134,7 @@ public class DatabaseView {
             }
         });
 
-        // Ajouter : choisir un dossier contenant des images d'une personne
+        // Ajouter : choisir une image pour une nouvelle personne
         btnAjouter.setOnAction(e -> {
             // Dialogue : prenom + nom
             Dialog<String[]> dialog = new Dialog<>();
@@ -146,17 +152,23 @@ public class DatabaseView {
 
             dialog.showAndWait().ifPresent(parts -> {
                 if (parts[0].isEmpty() || parts[1].isEmpty()) return;
-                DirectoryChooser dc = new DirectoryChooser();
-                dc.setTitle("Dossier contenant les images de " + parts[0] + " " + parts[1]);
-                File dir = dc.showDialog(owner);
-                if (dir == null) return;
 
-                int newId = people.stream().mapToInt(Person::getId).max().orElse(-1) + 1;
-                Person np = new Person(newId,
-                    capitalize(parts[0]), capitalize(parts[1]), dir.getAbsolutePath());
-                people.add(np);
-                refreshList();
-                updateCounters();
+                FileChooser fc = new FileChooser();
+                fc.setTitle("S\u00e9lectionner une image pour " + parts[0] + " " + parts[1]);
+                fc.getExtensionFilters().add(
+                    new FileChooser.ExtensionFilter("Images", "*.jpg", "*.jpeg", "*.png", "*.pgm")
+                );
+                File file = fc.showOpenDialog(owner);
+                if (file == null) return;
+
+                try {
+                    dataset.addPersonWithImages(parts[0], parts[1], java.util.List.of(file));
+                    refreshList();
+                    updateCounters();
+                    triggerModelRefresh();
+                } catch (IOException ex) {
+                    new Alert(Alert.AlertType.ERROR, "Erreur : " + ex.getMessage()).showAndWait();
+                }
             });
         });
 
@@ -204,26 +216,61 @@ public class DatabaseView {
             if (dir == null) return;
             File[] subs = dir.listFiles(File::isDirectory);
             if (subs == null || subs.length == 0) {
-                new Alert(Alert.AlertType.WARNING, "Aucun sous-dossier trouv\u00e9.").showAndWait();
-                return;
-            }
-            int added = 0;
-            for (File sub : subs) {
-                String[] parts = sub.getName().split("_", 2);
-                if (parts.length < 2) continue;
+                // Pas de sous-dossier : on tente d'importer le dossier lui-même
+                String[] parts = dir.getName().split("_", 2);
+                if (parts.length < 2) {
+                    new Alert(Alert.AlertType.WARNING,
+                        "Aucun sous-dossier trouv\u00e9 et nom du dossier invalide (format prenom_nom).")
+                        .showAndWait();
+                    return;
+                }
                 String fn = capitalize(parts[0]), ln = capitalize(parts[1]);
                 boolean exists = people.stream().anyMatch(
                     p -> p.getFirstName().equalsIgnoreCase(fn) && p.getLastName().equalsIgnoreCase(ln));
-                if (!exists) {
-                    int newId = people.stream().mapToInt(Person::getId).max().orElse(-1) + 1;
-                    people.add(new Person(newId, fn, ln, sub.getAbsolutePath()));
+                if (exists) {
+                    new Alert(Alert.AlertType.INFORMATION,
+                        "Cette personne existe d\u00e9j\u00e0 dans la base.").showAndWait();
+                    return;
+                }
+                try {
+                    dataset.addPersonWithFolder(fn, ln, dir.getAbsolutePath());
+                    refreshList();
+                    updateCounters();
+                    triggerModelRefresh();
+                    new Alert(Alert.AlertType.INFORMATION,
+                        "1 personne import\u00e9e depuis le dossier s\u00e9lectionn\u00e9.").showAndWait();
+                } catch (IOException ex) {
+                    new Alert(Alert.AlertType.ERROR, "Erreur : " + ex.getMessage()).showAndWait();
+                }
+                return;
+            }
+            int added = 0;
+            int skipped = 0;
+            for (File sub : subs) {
+                String[] parts = sub.getName().split("_", 2);
+                if (parts.length < 2) { skipped++; continue; }
+                String fn = capitalize(parts[0]), ln = capitalize(parts[1]);
+                boolean exists = people.stream().anyMatch(
+                    p -> p.getFirstName().equalsIgnoreCase(fn) && p.getLastName().equalsIgnoreCase(ln));
+                if (exists) {
+                    skipped++;
+                    continue;
+                }
+                try {
+                    dataset.addPersonWithFolder(fn, ln, sub.getAbsolutePath());
                     added++;
+                } catch (IOException ex) {
+                    skipped++;
                 }
             }
             refreshList();
             updateCounters();
-            new Alert(Alert.AlertType.INFORMATION,
-                added + " personne(s) import\u00e9e(s).").showAndWait();
+            if (added > 0) {
+                triggerModelRefresh();
+            }
+            String msg = added + " personne(s) import\u00e9e(s).";
+            if (skipped > 0) msg += " " + skipped + " dossier(s) ignor\u00e9(s).";
+            new Alert(Alert.AlertType.INFORMATION, msg).showAndWait();
         });
     }
 
@@ -408,6 +455,10 @@ public class DatabaseView {
     private static String capitalize(String s) {
         if (s == null || s.isEmpty()) return s;
         return Character.toUpperCase(s.charAt(0)) + s.substring(1).toLowerCase();
+    }
+
+    private void triggerModelRefresh() {
+        if (onModelRefresh != null) onModelRefresh.run();
     }
 
     public Node getRoot() { return root; }

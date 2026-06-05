@@ -106,8 +106,11 @@ public class MainWindow {
 
     private void showDatabaseView() {
         navBar.setActiveDatabase();
-        List<Person> people = (dataset != null) ? dataset.getPeople() : List.of();
-        root.setCenter(new DatabaseView(people, stage).getRoot());
+        if (dataset == null || recognizer == null) {
+            showLoadingView("Modèle en cours de chargement…");
+            return;
+        }
+        root.setCenter(new DatabaseView(dataset, stage, this::retrainModelAsync).getRoot());
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -180,5 +183,46 @@ public class MainWindow {
         StackPane pane = new StackPane(box);
         pane.setStyle("-fx-background-color: #F8F9FA;");
         root.setCenter(pane);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Mise à jour du modèle après modification de la base
+    // ──────────────────────────────────────────────────────────────
+
+    private void retrainModelAsync() {
+        if (dataset == null || recognizer == null) {
+            System.err.println("Impossible de recalculer : modèle non initialisé.");
+            return;
+        }
+
+        modelReady = false;
+        showLoadingView("Mise à jour du modèle…");
+
+        Task<Void> task = new Task<>() {
+            @Override
+            protected Void call() {
+                recognizer.train();
+                return null;
+            }
+        };
+
+        task.setOnSucceeded(e -> {
+            modelReady = true;
+            Platform.runLater(() -> navBar.updatePersonCount(dataset.getPeople().size()));
+            System.out.println("Modèle mis à jour. " + dataset);
+            showDatabaseView();
+        });
+
+        task.setOnFailed(e -> {
+            System.err.println("Échec de la mise à jour du modèle : "
+                             + task.getException().getMessage());
+            task.getException().printStackTrace();
+            modelReady = false;
+            showDatabaseView();
+        });
+
+        Thread t = new Thread(task, "ModelRetrain");
+        t.setDaemon(true);
+        t.start();
     }
 }
