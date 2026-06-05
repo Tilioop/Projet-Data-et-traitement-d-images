@@ -136,7 +136,7 @@ public class DataSet {
      * @throws IOException if the default directory cannot be read
      */
     public DataSet() throws IOException {
-        this("Tets/ImagesTest1");
+        this("DataSets/originale");
     }
 
     /**
