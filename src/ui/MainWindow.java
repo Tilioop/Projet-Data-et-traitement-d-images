@@ -39,7 +39,7 @@ public class MainWindow {
     private boolean        modelReady = false;
 
     // Seuil de distance : à ajuster selon votre dataset
-    private static final double THRESHOLD = 2000.0;
+    // (plus utilisé : seuils calculés automatiquement dans FaceRecognizer)
 
     public MainWindow(Stage stage) {
         this.stage = stage;
@@ -74,7 +74,9 @@ public class MainWindow {
             @Override
             protected Void call() throws Exception {
                 dataset    = new DataSet("DataSets/original");
-                recognizer = new FaceRecognizer(dataset, THRESHOLD);
+                // sensitivity : multiplicateur seuils (1.0=strict, 2.0=recommandé)
+                // varianceRatio : variance retenue pour K (0.90=moins d'eigenfaces, 0.99=plus)
+                recognizer = new FaceRecognizer(dataset, 2.0, 0.95);
                 recognizer.train();
                 return null;
             }
@@ -131,10 +133,9 @@ public class MainWindow {
         // Affiche un spinner pendant le calcul
         showLoadingView("Analyse en cours…");
 
-        Task<List<FaceRecognizer.Match>> task = new Task<>() {
+        Task<FaceRecognizer.RobustResult> task = new Task<>() {
             @Override
-            protected List<FaceRecognizer.Match> call() throws Exception {
-                // Lecture de l'image sélectionnée
+            protected FaceRecognizer.RobustResult call() throws Exception {
                 BufferedImage bImg = ImageIO.read(file);
                 int w = bImg.getWidth(), h = bImg.getHeight();
                 double[][] pixels = new double[h][w];
@@ -142,23 +143,16 @@ public class MainWindow {
                     for (int col = 0; col < w; col++)
                         pixels[row][col] = bImg.getRGB(col, row);
 
-                // Redimensionnement pour correspondre au dataset si nécessaire
                 Image img = new Image(0, w, h, pixels);
-                // Optionnel : normaliser la taille (à activer si le dataset a une taille fixe)
-                // img = ImageTools.resize(img, TARGET_SIZE);
-
-                return recognizer.getTopMatches(img, 3);
+                return recognizer.evaluate(img);
             }
         };
 
         task.setOnSucceeded(e -> {
-            List<FaceRecognizer.Match> matches = task.getValue();
-            // Filtre par seuil : si aucun match valide, passe null
-            List<FaceRecognizer.Match> filtered = matches.stream()
-                .filter(m -> m.distance <= recognizer.getThreshold())
-                .collect(java.util.stream.Collectors.toList());
+            FaceRecognizer.RobustResult result = task.getValue();
+            List<FaceRecognizer.Match> matches = result.recognized ? result.matches : null;
             Platform.runLater(() ->
-                root.setCenter(new ResultView(file, filtered.isEmpty() ? null : filtered).getRoot()));
+                root.setCenter(new ResultView(file, matches).getRoot()));
         });
 
         task.setOnFailed(e -> {

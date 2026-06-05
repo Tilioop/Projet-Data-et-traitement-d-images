@@ -115,7 +115,7 @@ public class MathsTools {
      *         in the reduced M-dimensional space
      */
     public static double[][] calculateEigenFaces(double[][] covariance) {
-        EigenResult er = powerIteration(covariance);
+        EigenResult er = powerIteration(covariance, 0.95);
         return er.vectors;
     }
 
@@ -138,18 +138,37 @@ public class MathsTools {
      * @return 2-D array of shape {@code [K][N²]} where each row is a unit-norm
      *         eigenface in full image space
      */
-    public static double[][] calculateEigenFacesFromCentered(double[][] dataCentered,
-                                                              double[][] covariance) {
+    /** Container returned by {@link #calculateEigenFacesWithValues}. */
+    public static class EigenFacesResult {
+        /** Eigenfaces in full image space, shape [K][N²]. */
+        public final double[][] eigenFaces;
+        /** Corresponding eigenvalues (variance per component), length K. */
+        public final double[]   eigenValues;
+        public EigenFacesResult(double[][] ef, double[] ev) {
+            this.eigenFaces  = ef;
+            this.eigenValues = ev;
+        }
+    }
+
+    /**
+     * Same as {@link #calculateEigenFacesFromCentered} but also returns the K
+     * retained eigenvalues needed for the Hotelling T² threshold.
+     *
+     * @param varianceRatio fraction of variance to retain, e.g. 0.95 for 95%
+     */
+    public static EigenFacesResult calculateEigenFacesWithValues(double[][] dataCentered,
+                                                                   double[][] covariance,
+                                                                   double varianceRatio) {
         int M  = dataCentered.length;
         int N2 = dataCentered[0].length;
 
-        EigenResult er = powerIteration(covariance);
-        double[][] smallVecs = er.vectors;   // K × M
+        EigenResult er = powerIteration(covariance, varianceRatio);
+        double[][] smallVecs = er.vectors;
+        double[]   lambdas   = er.values;
         int K = smallVecs.length;
 
-        System.out.printf("  → K = %d eigenfaces retained (95%% variance).%n", K);
+        System.out.printf("  → K = %d eigenfaces retained (%.0f%% variance).%n", K, varianceRatio * 100);
 
-        // Lift each surrogate eigenvector to image space: ε_i = Xᵀ · v_i, then normalise
         double[][] eigenFaces = new double[K][N2];
         for (int i = 0; i < K; i++) {
             for (int k = 0; k < N2; k++) {
@@ -160,7 +179,18 @@ public class MathsTools {
             }
             normalize(eigenFaces[i]);
         }
-        return eigenFaces;
+        return new EigenFacesResult(eigenFaces, lambdas);
+    }
+
+    /** Overload with default 95% variance. */
+    public static EigenFacesResult calculateEigenFacesWithValues(double[][] dataCentered,
+                                                                   double[][] covariance) {
+        return calculateEigenFacesWithValues(dataCentered, covariance, 0.95);
+    }
+
+    public static double[][] calculateEigenFacesFromCentered(double[][] dataCentered,
+                                                              double[][] covariance) {
+        return calculateEigenFacesWithValues(dataCentered, covariance, 0.95).eigenFaces;
     }
 
     /**
@@ -239,7 +269,7 @@ public class MathsTools {
      * @param A symmetric square matrix of size M×M
      * @return {@link EigenResult} containing K eigenvalues and eigenvectors
      */
-    private static EigenResult powerIteration(double[][] A) {
+    private static EigenResult powerIteration(double[][] A, double varianceRatio) {
         int M = A.length;
         double[][] B = deepCopy(A);
 
@@ -273,7 +303,7 @@ public class MathsTools {
                     B[i][j] -= lambda * v[i] * v[j];
         }
 
-        // Keep the K smallest set covering ≥ 95% of total positive variance
+        // Keep the K smallest set covering ≥ varianceRatio of total positive variance
         double total = 0.0;
         for (double ev : allValues) if (ev > 0) total += ev;
 
@@ -283,7 +313,7 @@ public class MathsTools {
             for (int i = 0; i < M; i++) {
                 if (allValues[i] > 0) cumul += allValues[i];
                 K = i + 1;
-                if (cumul / total >= 0.95) break;
+                if (cumul / total >= varianceRatio) break;
             }
         }
         K = Math.max(1, Math.min(K, M));

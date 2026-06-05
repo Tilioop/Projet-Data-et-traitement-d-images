@@ -35,7 +35,8 @@ import javax.imageio.ImageIO;
 public class DataSet {
 
     private double[][] eigenFaces;
-    private double[] meanFace;
+    private double[]   eigenValues;
+    private double[]   meanFace;
     private List<Image> images;
     private List<Person> people;
 
@@ -100,7 +101,7 @@ public class DataSet {
 
             // Create the Person on first encounter, reuse afterwards
             if (!personMap.containsKey(key)) {
-            	Person p = new Person(personIdCounter++, firstname, lastname, f.getParent());
+                Person p = new Person(personIdCounter++, firstname, lastname, f.getParent()		);
                 personMap.put(key, p);
                 this.people.add(p);
             }
@@ -152,6 +153,8 @@ public class DataSet {
 
     public double[][] getEigenFaces() { return eigenFaces; }
     public void setEigenFaces(double[][] e) { this.eigenFaces = e; }
+    public double[] getEigenValues() { return eigenValues; }
+    public void setEigenValues(double[] v) { this.eigenValues = v; }
     public double[] getMeanFace() { return meanFace; }
     public void setMeanFace(double[] m) { this.meanFace = m; }
     public List<Image> getImages() { return images; }
