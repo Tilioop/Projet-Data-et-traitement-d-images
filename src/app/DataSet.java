@@ -3,6 +3,8 @@ package app;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import javax.imageio.ImageIO;
 
@@ -60,12 +62,15 @@ public class DataSet {
         }
 
         // Accept jpg / jpeg / png; sort alphabetically for reproducibility
-        File[] files = dir.listFiles(
-        		f -> f.getName().toLowerCase().endsWith(".jpg") || 
-        		f.getName().toLowerCase().endsWith(".png") || 
-        		f.getName().toLowerCase().endsWith(".jpeg")
-        		);
-        
+        File[] files = Files.walk(dir.toPath())
+                .filter(Files::isRegularFile)
+                .map(Path::toFile)
+                .filter(f -> f.getName().toLowerCase().endsWith(".jpg")  ||
+                             f.getName().toLowerCase().endsWith(".jpeg") ||
+                             f.getName().toLowerCase().endsWith(".png"))
+                .sorted(Comparator.comparing(File::getAbsolutePath))
+                .toArray(File[]::new);
+    
         // In case no image file is found 
         if (files == null || files.length == 0){
             throw new IOException("No images found in: " + sPath);
