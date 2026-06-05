@@ -237,4 +237,44 @@ public class DataSet {
     public String toString() {
         return "DataSet{people=" + people.size() + ", images=" + images.size() + "}";
     }
+
+    private static boolean isImageFile(File f) {
+        String name = f.getName().toLowerCase();
+        return name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".png");
+    }
+
+    private static List<File> listImageFiles(File dir) throws IOException {
+        if (!dir.exists() || !dir.isDirectory()){
+            throw new IOException("Directory not found: " + dir.getPath());
+        }
+
+        List<File> files = new ArrayList<>();
+        try (Stream<Path> paths = Files.walk(dir.toPath())) {
+            paths.filter(Files::isRegularFile)
+                 .map(Path::toFile)
+                 .filter(DataSet::isImageFile)
+                 .forEach(files::add);
+        }
+        files.sort(Comparator.comparing(File::getName));
+        return files;
+    }
+
+    private static Image readImageFile(File f, int personId) throws IOException {
+        BufferedImage bImg = ImageIO.read(f);
+        if (bImg == null) {
+            System.err.println("Unreadable image, skipped: " + f.getName());
+            return null;
+        }
+
+        int w = bImg.getWidth();
+        int h = bImg.getHeight();
+
+        double[][] pixels = new double[h][w];
+        for (int row = 0; row < h; row++){
+            for (int col = 0; col < w; col++){
+                pixels[row][col] = bImg.getRGB(col, row);
+            }
+        }
+        return new Image(personId, w, h, pixels);
+    }
 }
