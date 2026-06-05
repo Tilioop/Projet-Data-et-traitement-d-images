@@ -60,7 +60,7 @@ public class MainWindow {
     }
 
     public void show() { 
-    	stage.setMinWidth(700); // Minimum width in pixels
+    	stage.setMinWidth(1000); // Minimum width in pixels
         stage.setMinHeight(800); // Minimum height in pixels
         stage.show(); 
         }
