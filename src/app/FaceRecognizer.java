@@ -314,11 +314,12 @@ public class FaceRecognizer {
 
         boolean recognized = minDist < thetaD;
 
-        // Build top-3 matches (for display)
-        double range = maxDist - minDist;
+        // Score : 1.0 = distance nulle, 0.0 = distance égale à maxDist
+        // On normalise sur [0, maxDist] et non sur [minDist, maxDist]
+        // → le meilleur match n'est plus mécaniquement à 100%
         List<Match> matches = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
-            double score = (range > 1e-9) ? (maxDist - distances[i]) / range : 1.0;
+            double score = (maxDist > 1e-9) ? (maxDist - distances[i]) / maxDist : 1.0;
             matches.add(new Match(trainingLabels[i], score, distances[i]));
         }
         matches.sort(Comparator.reverseOrder());
@@ -360,7 +361,7 @@ public class FaceRecognizer {
         double range = maxDist - minDist;
         List<Match> matches = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
-            double score = (range > 1e-9) ? (maxDist - distances[i]) / range : 1.0;
+            double score = (maxDist > 1e-9) ? (maxDist - distances[i]) / maxDist : 1.0;
             matches.add(new Match(trainingLabels[i], score, distances[i]));
         }
         matches.sort(Comparator.reverseOrder());

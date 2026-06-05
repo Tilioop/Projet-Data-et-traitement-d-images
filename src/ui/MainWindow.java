@@ -76,7 +76,7 @@ public class MainWindow {
                 dataset    = new DataSet("DataSets/original");
                 // sensitivity : multiplicateur seuils (1.0=strict, 2.0=recommandé)
                 // varianceRatio : variance retenue pour K (0.90=moins d'eigenfaces, 0.99=plus)
-                recognizer = new FaceRecognizer(dataset, 2.0, 0.95);
+                recognizer = new FaceRecognizer(dataset, 2.0, 0.95	);
                 recognizer.train();
                 return null;
             }
