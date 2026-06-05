@@ -39,7 +39,7 @@ public class MainWindow {
     private boolean        modelReady = false;
 
     // Seuil de distance : à ajuster selon votre dataset
-    private static final double THRESHOLD = 5000.0;
+    private static final double THRESHOLD = 2000.0;
 
     public MainWindow(Stage stage) {
         this.stage = stage;
@@ -153,8 +153,12 @@ public class MainWindow {
 
         task.setOnSucceeded(e -> {
             List<FaceRecognizer.Match> matches = task.getValue();
+            // Filtre par seuil : si aucun match valide, passe null
+            List<FaceRecognizer.Match> filtered = matches.stream()
+                .filter(m -> m.distance <= recognizer.getThreshold())
+                .collect(java.util.stream.Collectors.toList());
             Platform.runLater(() ->
-                root.setCenter(new ResultView(file, matches).getRoot()));
+                root.setCenter(new ResultView(file, filtered.isEmpty() ? null : filtered).getRoot()));
         });
 
         task.setOnFailed(e -> {

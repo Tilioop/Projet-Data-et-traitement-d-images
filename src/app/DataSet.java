@@ -100,7 +100,7 @@ public class DataSet {
 
             // Create the Person on first encounter, reuse afterwards
             if (!personMap.containsKey(key)) {
-                Person p = new Person(personIdCounter++, firstname, lastname, sPath);
+            	Person p = new Person(personIdCounter++, firstname, lastname, f.getParent());
                 personMap.put(key, p);
                 this.people.add(p);
             }
