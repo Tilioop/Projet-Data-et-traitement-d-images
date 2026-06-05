@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 
 /**
@@ -58,26 +59,12 @@ public class DataSet {
         this.people = new ArrayList<>();
 
         File dir = new File(sPath);
-        if (!dir.exists() || !dir.isDirectory()){
-            throw new IOException("Directory not found: " + sPath);
-        }
+        List<File> files = listImageFiles(dir);
 
-        // Accept jpg / jpeg / png; sort alphabetically for reproducibility
-        File[] files = Files.walk(dir.toPath())
-                .filter(Files::isRegularFile)
-                .map(Path::toFile)
-                .filter(f -> f.getName().toLowerCase().endsWith(".jpg")  ||
-                             f.getName().toLowerCase().endsWith(".jpeg") ||
-                             f.getName().toLowerCase().endsWith(".png"))
-                .sorted(Comparator.comparing(File::getAbsolutePath))
-                .toArray(File[]::new);
-    
         // In case no image file is found 
-        if (files == null || files.length == 0){
+        if (files.isEmpty()){
             throw new IOException("No images found in: " + sPath);
         }
-
-        Arrays.sort(files, Comparator.comparing(File::getName));
 
         
         
@@ -107,23 +94,8 @@ public class DataSet {
             }
             Person person = personMap.get(key);
 
-            // Load the image and store packed-RGB pixel values
-            BufferedImage bImg = ImageIO.read(f);
-            if (bImg == null) {
-                System.err.println("Unreadable image, skipped: " + f.getName());
-                continue;
-            }
-
-            int w = bImg.getWidth();
-            int h = bImg.getHeight();
-            
-            double[][] pixels = new double[h][w];
-            for (int row = 0; row < h; row++){
-                for (int col = 0; col < w; col++){
-                    pixels[row][col] = bImg.getRGB(col, row);
-                }
-            }
-            this.images.add(new Image(person.getId(), w, h, pixels));
+            Image img = readImageFile(f, person.getId());
+            if (img != null) this.images.add(img);
         }
 
         System.out.printf("DataSet loaded: %d images, %d individuals.%n",
@@ -173,6 +145,87 @@ public class DataSet {
      * @param p the person to add
      */
     public void addPerson(Person p) { people.add(p); }
+
+    /**
+     * Adds a new person and all images found in the provided directory.
+     *
+     * @param firstName person's first name
+     * @param lastName  person's last name
+     * @param directoryPath directory containing the person's images
+     * @return the created {@link Person}
+     * @throws IOException if the directory is invalid or no readable images are found
+     */
+    public Person addPersonWithFolder(String firstName, String lastName, String directoryPath) throws IOException {
+        if (firstName == null || firstName.isEmpty() || lastName == null || lastName.isEmpty()) {
+            throw new IOException("Firstname and lastname are required.");
+        }
+        File dir = new File(directoryPath);
+        List<File> files = listImageFiles(dir);
+        if (files.isEmpty()) {
+            throw new IOException("No images found in: " + directoryPath);
+        }
+
+        int newId = people.stream().mapToInt(Person::getId).max().orElse(-1) + 1;
+        Person p = new Person(newId, capitalize(firstName), capitalize(lastName), dir.getAbsolutePath());
+        people.add(p);
+
+        int added = 0;
+        for (File f : files) {
+            Image img = readImageFile(f, p.getId());
+            if (img != null) {
+                images.add(img);
+                added++;
+            }
+        }
+
+        if (added == 0) {
+            people.remove(p);
+            throw new IOException("No readable images found in: " + directoryPath);
+        }
+
+        return p;
+    }
+
+    /**
+     * Adds a new person and the specified image files.
+     *
+     * @param firstName person's first name
+     * @param lastName  person's last name
+     * @param imageFiles list of image files to add for this person
+     * @return the created {@link Person}
+     * @throws IOException if no readable images are found
+     */
+    public Person addPersonWithImages(String firstName, String lastName, List<File> imageFiles) throws IOException {
+        if (firstName == null || firstName.isEmpty() || lastName == null || lastName.isEmpty()) {
+            throw new IOException("Firstname and lastname are required.");
+        }
+        if (imageFiles == null || imageFiles.isEmpty()) {
+            throw new IOException("At least one image file is required.");
+        }
+
+        int newId = people.stream().mapToInt(Person::getId).max().orElse(-1) + 1;
+        String referenceDir = imageFiles.get(0).getParent() != null
+                ? imageFiles.get(0).getParent()
+                : System.getProperty("user.dir");
+        Person p = new Person(newId, capitalize(firstName), capitalize(lastName), referenceDir);
+        people.add(p);
+
+        int added = 0;
+        for (File f : imageFiles) {
+            Image img = readImageFile(f, p.getId());
+            if (img != null) {
+                images.add(img);
+                added++;
+            }
+        }
+
+        if (added == 0) {
+            people.remove(p);
+            throw new IOException("No readable images found in the provided files.");
+        }
+
+        return p;
+    }
 
     /**
      * Returns a concise summary of the dataset size.
