@@ -44,7 +44,7 @@ public class MainWindow {
     public MainWindow(Stage stage) {
         this.stage = stage;
         this.root  = new BorderPane();
-
+        
         navBar = new NavBar(this::showHomeView, this::showDatabaseView);
         root.setTop(navBar.getRoot());
         root.setBottom(new FooterBar().getRoot());
@@ -53,12 +53,17 @@ public class MainWindow {
         scene.getStylesheets().add(getClass().getResource("/style.css").toExternalForm());
         stage.setTitle("Reconnaissance Faciale – PCA");
         stage.setScene(scene);
+        
 
         showHomeView();
         loadModelAsync();   // chargement en arrière-plan
     }
 
-    public void show() { stage.show(); }
+    public void show() { 
+    	stage.setMinWidth(700); // Minimum width in pixels
+        stage.setMinHeight(800); // Minimum height in pixels
+        stage.show(); 
+        }
 
     // ──────────────────────────────────────────────────────────────
     //  Chargement du modèle en arrière-plan
