@@ -1,10 +1,13 @@
 package tools;
 
+import java.util.Arrays;
+import java.util.Random;
+
 /**
  * Stateless mathematical utility class implementing the linear-algebra
  * operations required by the Eigenfaces PCA pipeline.
  *
- * <p>The typical call order in {@link app.FaceRecognizer#train()} is:
+ * <p>Typical call order in {@link app.FaceRecognizer#train()}:
  * <ol>
  *   <li>{@link #calculateMeanFace} — compute the average image vector.</li>
  *   <li>{@link #centerData} — subtract the mean from every image vector.</li>
@@ -19,22 +22,43 @@ package tools;
  */
 public class MathsTools {
 
-    /** Prevents instantiation of this utility class. */
+    // ── Constants ─────────────────────────────────────────────────
+
+    private static final double DEFAULT_VARIANCE_RATIO = 0.95;
+    private static final int    POWER_ITERATION_STEPS  = 200;
+    private static final long   RNG_SEED               = 0L;
+    private static final double NORM_EPSILON            = 1e-12;
+    private static final double EIGENVALUE_EPSILON      = 1e-10;
+
     private MathsTools() {}
 
-    // ──────────────────────────────────────────────────────────────
-    //  Public API
-    // ──────────────────────────────────────────────────────────────
+    // ── Inner classes ──────────────────────────────────────────────
+
+    /** Container returned by {@link #calculateEigenFacesWithValues}. */
+    public static class EigenFacesResult {
+        /** Eigenfaces in full image space, shape [K][N²]. */
+        public final double[][] eigenFaces;
+        /** Corresponding eigenvalues (variance per component), length K. */
+        public final double[]   eigenValues;
+
+        public EigenFacesResult(double[][] ef, double[] ev) {
+            this.eigenFaces  = ef;
+            this.eigenValues = ev;
+        }
+    }
+
+    /** Container for the result of {@link #powerIteration}. */
+    private static class EigenResult {
+        double[]   values;
+        double[][] vectors;
+    }
+
+    // ── Public API — PCA pipeline ──────────────────────────────────
 
     /**
      * Computes the mean (average) vector over a set of image vectors.
      *
-     * <p>Each row of {@code images} is a flattened image of length N².
-     * The returned vector {@code mean[j]} is the arithmetic mean of
-     * {@code images[0][j], images[1][j], …, images[M-1][j]}.
-     *
-     * @param images 2-D array of shape {@code [M][N²]} where each row is a
-     *               flattened image
+     * @param images 2-D array of shape {@code [M][N²]} where each row is a flattened image
      * @return mean vector of length N²
      */
     public static double[] calculateMeanFace(double[][] images) {
@@ -52,11 +76,8 @@ public class MathsTools {
     /**
      * Centres the dataset by subtracting the mean vector from every image vector.
      *
-     * <p>The returned matrix has the same dimensions as {@code images}.
-     * Centring is a prerequisite for computing a zero-mean covariance matrix.
-     *
-     * @param images 2-D array of shape {@code [M][N²]} — the raw image vectors
-     * @param mean   mean vector of length N² computed by {@link #calculateMeanFace}
+     * @param images 2-D array of shape {@code [M][N²]}
+     * @param mean   mean vector of length N² from {@link #calculateMeanFace}
      * @return centred data matrix of shape {@code [M][N²]}
      */
     public static double[][] centerData(double[][] images, double[] mean) {
@@ -70,16 +91,13 @@ public class MathsTools {
     }
 
     /**
-     * Computes the compact M×M surrogate covariance matrix {@code C = X·Xᵀ / M}
-     * where {@code X} is the centred data matrix.
+     * Computes the compact M×M surrogate covariance matrix {@code C = X·Xᵀ / M}.
      *
-     * <p>Working in the M×M space (number of training images) rather than the
-     * N²×N² pixel space makes eigenvalue decomposition tractable when N² ≫ M.
-     * The matrix is symmetric, so only the upper triangle is computed and then
-     * mirrored.
+     * <p>Working in M×M space rather than N²×N² makes eigenvalue decomposition
+     * tractable when N² ≫ M. The matrix is symmetric; only the upper triangle
+     * is computed and then mirrored.
      *
-     * @param dataCentered centred data matrix of shape {@code [M][N²]} from
-     *                     {@link #centerData}
+     * @param dataCentered centred data matrix of shape {@code [M][N²]} from {@link #centerData}
      * @return symmetric covariance matrix of shape {@code [M][M]}
      */
     public static double[][] calculateCov(double[][] dataCentered) {
@@ -100,72 +118,34 @@ public class MathsTools {
     }
 
     /**
-     * Computes the K dominant eigenfaces directly in the M×M reduced space.
-     *
-     * <p>Eigenfaces are the K principal eigenvectors of the surrogate covariance
-     * matrix, expressed in the M-dimensional space.  This variant is used when
-     * only the covariance matrix is available and the centred data is not needed
-     * afterwards.
-     *
-     * <p>For most pipeline uses, prefer {@link #calculateEigenFacesFromCentered}
-     * which projects the eigenvectors back to full N²-dimensional image space.
+     * Computes the K dominant eigenfaces in the M×M reduced space.
      *
      * @param covariance symmetric M×M covariance matrix from {@link #calculateCov}
-     * @return 2-D array of shape {@code [K][M]} where each row is an eigenvector
-     *         in the reduced M-dimensional space
+     * @return 2-D array of shape {@code [K][M]} — eigenvectors in reduced space
      */
     public static double[][] calculateEigenFaces(double[][] covariance) {
-        EigenResult er = powerIteration(covariance, 0.95);
-        return er.vectors;
+        return powerIteration(covariance, DEFAULT_VARIANCE_RATIO).vectors;
     }
 
     /**
      * Computes the K dominant eigenfaces in full image space (N² dimensions)
-     * using the surrogate eigenvector trick.
+     * using the surrogate eigenvector trick, also returning the retained eigenvalues.
      *
-     * <p>The surrogate trick: eigenvectors {@code v_i} of the M×M compact
-     * covariance matrix are lifted back to image space via
-     * {@code ε_i = Xᵀ · v_i}, where {@code X} is the centred data matrix.
-     * Each resulting vector is then L2-normalised so that projections are
-     * independent of the training-set scale.
-     *
-     * <p>The number of retained eigenfaces K is chosen automatically as the
-     * smallest K such that the cumulative explained variance reaches 95 %.
-     *
-     * @param dataCentered centred data matrix of shape {@code [M][N²]} from
-     *                     {@link #centerData}
-     * @param covariance   symmetric M×M covariance matrix from {@link #calculateCov}
-     * @return 2-D array of shape {@code [K][N²]} where each row is a unit-norm
-     *         eigenface in full image space
-     */
-    /** Container returned by {@link #calculateEigenFacesWithValues}. */
-    public static class EigenFacesResult {
-        /** Eigenfaces in full image space, shape [K][N²]. */
-        public final double[][] eigenFaces;
-        /** Corresponding eigenvalues (variance per component), length K. */
-        public final double[]   eigenValues;
-        public EigenFacesResult(double[][] ef, double[] ev) {
-            this.eigenFaces  = ef;
-            this.eigenValues = ev;
-        }
-    }
-
-    /**
-     * Same as {@link #calculateEigenFacesFromCentered} but also returns the K
-     * retained eigenvalues needed for the Hotelling T² threshold.
-     *
-     * @param varianceRatio fraction of variance to retain, e.g. 0.95 for 95%
+     * @param dataCentered  centred data matrix of shape {@code [M][N²]}
+     * @param covariance    symmetric M×M covariance matrix
+     * @param varianceRatio fraction of variance to retain, e.g. {@code 0.95}
+     * @return {@link EigenFacesResult} with eigenfaces of shape {@code [K][N²]} and eigenvalues
      */
     public static EigenFacesResult calculateEigenFacesWithValues(double[][] dataCentered,
-                                                                   double[][] covariance,
-                                                                   double varianceRatio) {
+                                                                  double[][] covariance,
+                                                                  double varianceRatio) {
         int M  = dataCentered.length;
         int N2 = dataCentered[0].length;
 
-        EigenResult er = powerIteration(covariance, varianceRatio);
+        EigenResult er       = powerIteration(covariance, varianceRatio);
         double[][] smallVecs = er.vectors;
         double[]   lambdas   = er.values;
-        int K = smallVecs.length;
+        int K                = smallVecs.length;
 
         System.out.printf("  → K = %d eigenfaces retained (%.0f%% variance).%n", K, varianceRatio * 100);
 
@@ -182,28 +162,29 @@ public class MathsTools {
         return new EigenFacesResult(eigenFaces, lambdas);
     }
 
-    /** Overload with default 95% variance. */
+    /** Overload with default {@value #DEFAULT_VARIANCE_RATIO} variance ratio. */
     public static EigenFacesResult calculateEigenFacesWithValues(double[][] dataCentered,
-                                                                   double[][] covariance) {
-        return calculateEigenFacesWithValues(dataCentered, covariance, 0.95);
+                                                                  double[][] covariance) {
+        return calculateEigenFacesWithValues(dataCentered, covariance, DEFAULT_VARIANCE_RATIO);
     }
 
+    /**
+     * Convenience wrapper returning only the eigenfaces (no eigenvalues).
+     *
+     * @param dataCentered centred data matrix of shape {@code [M][N²]}
+     * @param covariance   symmetric M×M covariance matrix
+     * @return eigenfaces of shape {@code [K][N²]}
+     */
     public static double[][] calculateEigenFacesFromCentered(double[][] dataCentered,
                                                               double[][] covariance) {
-        return calculateEigenFacesWithValues(dataCentered, covariance, 0.95).eigenFaces;
+        return calculateEigenFacesWithValues(dataCentered, covariance, DEFAULT_VARIANCE_RATIO).eigenFaces;
     }
 
     /**
      * Projects a centred image vector onto the eigenface subspace.
      *
-     * <p>Each weight {@code weights[i] = eigenFaces[i] · vector} is the
-     * coordinate of {@code vector} along the i-th eigenface axis.  The
-     * resulting weight vector is the compact representation used for
-     * recognition.
-     *
      * @param vector     centred, flattened image vector of length N²
-     * @param eigenFaces eigenface basis of shape {@code [K][N²]} from
-     *                   {@link #calculateEigenFacesFromCentered}
+     * @param eigenFaces eigenface basis of shape {@code [K][N²]}
      * @return weight (coordinate) vector of length K
      */
     public static double[] project(double[] vector, double[][] eigenFaces) {
@@ -219,13 +200,10 @@ public class MathsTools {
     }
 
     /**
-     * Computes the Euclidean distance between two vectors of equal length.
+     * Computes the Euclidean distance between two projections in eigenface space.
      *
-     * <p>Used to measure similarity between two projections in eigenface space:
-     * a smaller distance means a closer match.
-     *
-     * @param v1 first vector (e.g. query projection)
-     * @param v2 second vector (e.g. training projection)
+     * @param v1 first vector
+     * @param v2 second vector
      * @return non-negative Euclidean distance {@code ‖v1 − v2‖₂}
      */
     public static double calculateDistance(double[] v1, double[] v2) {
@@ -237,73 +215,49 @@ public class MathsTools {
         return Math.sqrt(sum);
     }
 
-    // ──────────────────────────────────────────────────────────────
-    //  Private: Power Iteration with deflation + K selection
-    // ──────────────────────────────────────────────────────────────
+    // ── Private — power iteration ──────────────────────────────────
 
     /**
-     * Container for the result of {@link #powerIteration}: a set of K
-     * eigenvalues (descending) and their corresponding eigenvectors.
-     */
-    private static class EigenResult {
-        /** Eigenvalues sorted in descending order, length K. */
-        double[] values;
-        /** Corresponding eigenvectors, shape {@code [K][M]}. */
-        double[][] vectors;
-    }
-
-    /**
-     * Extracts all significant eigenpairs of a symmetric matrix using power
-     * iteration with deflation, then retains the K smallest set whose
-     * cumulative variance reaches at least 95 %.
+     * Extracts eigenpairs of a symmetric matrix via power iteration with deflation,
+     * retaining the K smallest set whose cumulative variance reaches {@code varianceRatio}.
      *
-     * <p>Algorithm per eigenpair:
-     * <ol>
-     *   <li>Initialise a random unit vector (seeded for reproducibility).</li>
-     *   <li>Iterate {@code w = B·v; v = w / ‖w‖} for 200 steps — sufficient
-     *       for the method to converge on well-conditioned covariance matrices.</li>
-     *   <li>Estimate the eigenvalue via the Rayleigh quotient {@code λ = vᵀ·B·v}.</li>
-     *   <li>Deflate: {@code B ← B − λ·v·vᵀ} to expose the next eigenvector.</li>
-     * </ol>
+     * <p>Per eigenpair: initialise a random unit vector (seeded), iterate
+     * {@code w = B·v; v = w/‖w‖} for {@value #POWER_ITERATION_STEPS} steps,
+     * estimate λ via Rayleigh quotient, then deflate {@code B ← B − λ·v·vᵀ}.
      *
-     * @param A symmetric square matrix of size M×M
-     * @return {@link EigenResult} containing K eigenvalues and eigenvectors
+     * @param A             symmetric square matrix of size M×M
+     * @param varianceRatio fraction of total positive variance to retain
+     * @return {@link EigenResult} with K eigenvalues and eigenvectors
      */
     private static EigenResult powerIteration(double[][] A, double varianceRatio) {
         int M = A.length;
-        double[][] B = deepCopy(A);
-
+        double[][] B       = deepCopy(A);
         double[]   allValues  = new double[M];
         double[][] allVectors = new double[M][M];
-
-        java.util.Random rng = new java.util.Random(0);
+        Random rng = new Random(RNG_SEED);
 
         for (int k = 0; k < M; k++) {
-            // Reproducible random initial vector
             double[] v = new double[M];
             for (int i = 0; i < M; i++) v[i] = rng.nextDouble() - 0.5;
             normalize(v);
 
-            // 200 iterations are enough for convergence on typical covariance matrices
             double lambda = 0.0;
-            for (int iter = 0; iter < 200; iter++) {
+            for (int iter = 0; iter < POWER_ITERATION_STEPS; iter++) {
                 double[] w = matVec(B, v);
                 lambda = dot(v, w);
                 double n = norm(w);
-                if (n < 1e-10) break;
+                if (n < EIGENVALUE_EPSILON) break;
                 for (int i = 0; i < M; i++) v[i] = w[i] / n;
             }
 
             allValues[k]  = lambda;
             allVectors[k] = v.clone();
 
-            // Deflation: remove the found component so the next iteration finds the next one
             for (int i = 0; i < M; i++)
                 for (int j = 0; j < M; j++)
                     B[i][j] -= lambda * v[i] * v[j];
         }
 
-        // Keep the K smallest set covering ≥ varianceRatio of total positive variance
         double total = 0.0;
         for (double ev : allValues) if (ev > 0) total += ev;
 
@@ -319,21 +273,19 @@ public class MathsTools {
         K = Math.max(1, Math.min(K, M));
 
         EigenResult result = new EigenResult();
-        result.values  = java.util.Arrays.copyOf(allValues,  K);
-        result.vectors = java.util.Arrays.copyOf(allVectors, K);
+        result.values  = Arrays.copyOf(allValues,  K);
+        result.vectors = Arrays.copyOf(allVectors, K);
         return result;
     }
 
-    // ──────────────────────────────────────────────────────────────
-    //  Private helpers
-    // ──────────────────────────────────────────────────────────────
+    // ── Private — vector/matrix helpers ───────────────────────────
 
     /**
      * Multiplies a square matrix {@code A} by a column vector {@code v}.
      *
      * @param A square matrix of size n×n
      * @param v vector of length n
-     * @return result vector {@code A·v} of length n
+     * @return result vector {@code A·v}
      */
     private static double[] matVec(double[][] A, double[] v) {
         int n = A.length;
@@ -360,26 +312,26 @@ public class MathsTools {
     }
 
     /**
-     * Returns the L2 norm (Euclidean length) of a vector.
+     * Returns the L2 norm of a vector.
      *
      * @param v input vector
-     * @return {@code ‖v‖₂ = √(vᵀ·v)}
+     * @return {@code ‖v‖₂}
      */
     private static double norm(double[] v) { return Math.sqrt(dot(v, v)); }
 
     /**
      * Normalises a vector in-place to unit L2 norm.
-     * Has no effect when the norm is below {@code 1e-12} (near-zero vector).
+     * No-op when the norm is below {@value #NORM_EPSILON}.
      *
      * @param v vector to normalise in-place
      */
     private static void normalize(double[] v) {
         double n = norm(v);
-        if (n > 1e-12) for (int i = 0; i < v.length; i++) v[i] /= n;
+        if (n > NORM_EPSILON) for (int i = 0; i < v.length; i++) v[i] /= n;
     }
 
     /**
-     * Returns a deep copy of a 2-D array (each row is cloned independently).
+     * Returns a deep copy of a 2-D array.
      *
      * @param src source 2-D array
      * @return independent copy with the same dimensions and values

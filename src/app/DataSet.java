@@ -15,15 +15,15 @@ import javax.imageio.ImageIO;
  *
  * <h2>File naming convention</h2>
  * <p>Images must follow the pattern {@code firstname_lastname_XXXX.jpg} (or
- * {@code .png} / {@code .jpeg}), e.g. {@code Franck_Bazoge_0001.jpg}.  The
+ * {@code .png} / {@code .jpeg}), e.g. {@code Franck_Bazoge_0001.jpg}. The
  * first two underscore-separated tokens are parsed as first and last name; the
- * trailing token is a sequence number that is ignored.  Files that do not match
+ * trailing token is a sequence number that is ignored. Files that do not match
  * this pattern are skipped with a warning.
  *
  * <h2>Loading</h2>
  * <p>The constructor scans the given directory, creates one {@link Person} per
  * unique {@code firstname_lastname} pair (with an auto-incremented id), and
- * loads each image as a {@link Image} whose id matches its person's id.  Files
+ * loads each image as an {@link Image} whose id matches its person's id. Files
  * are processed in alphabetical order so that the result is reproducible across
  * runs.
  *
@@ -31,70 +31,64 @@ import javax.imageio.ImageIO;
  * <p>The fields {@link #meanFace} and {@link #eigenFaces} are {@code null} until
  * {@link FaceRecognizer#train()} populates them via the setters.
  */
-
-
 public class DataSet {
+
+    // ── Constants ──────────────────────────────────────────────────
+
+    private static final String DEFAULT_DATASET_PATH = "DataSets/original";
+
+    // ── Fields ─────────────────────────────────────────────────────
 
     private double[][] eigenFaces;
     private double[]   eigenValues;
     private double[]   meanFace;
-    private List<Image> images;
+    private List<Image>  images;
     private List<Person> people;
+
+    // ── Constructors ───────────────────────────────────────────────
 
     /**
      * Loads a labelled image dataset from the given directory.
-     *
-     * <p>Only files whose names end in {@code .jpg}, {@code .jpeg} or
-     * {@code .png} (case-insensitive) are processed.  Files are sorted
-     * alphabetically before loading to ensure a reproducible order.
      *
      * @param sPath path to the directory containing labelled image files
      * @throws IOException if the directory does not exist, contains no
      *                     recognisable images, or a file cannot be read
      */
-    
-    
     public DataSet(String sPath) throws IOException {
         this.images = new ArrayList<>();
         this.people = new ArrayList<>();
 
-        File dir = new File(sPath);
+        File       dir   = new File(sPath);
         List<File> files = listImageFiles(dir);
 
-        // In case no image file is found 
-        if (files.isEmpty()){
+        if (files.isEmpty()) {
             throw new IOException("No images found in: " + sPath);
         }
 
-        
-        
-        // One Person per unique firstname+lastname; id auto-incremented
-        Map<String, Person> personMap = new LinkedHashMap<>();
-        int personIdCounter = 0;
+        Map<String, Person> personMap      = new LinkedHashMap<>();
+        int                 personIdCounter = 0;
 
         for (File f : files) {
-            // Parse filename: firstname_lastname_XXXX.ext
-            String baseName = f.getName().replaceAll("\\.[^.]+$", "");
-            String[] parts  = baseName.split("_");
-            
+            String   baseName = f.getName().replaceAll("\\.[^.]+$", "");
+            String[] parts    = baseName.split("_");
+
             if (parts.length < 3) {
                 System.err.println("Unrecognised filename, skipped: " + f.getName());
                 continue;
             }
-            
+
             String firstname = capitalize(parts[0]);
             String lastname  = capitalize(parts[1]);
             String key       = firstname + "_" + lastname;
 
-            // Create the Person on first encounter, reuse afterwards
             if (!personMap.containsKey(key)) {
-                Person p = new Person(personIdCounter++, firstname, lastname, f.getParent()		);
+                Person p = new Person(personIdCounter++, firstname, lastname, f.getParent());
                 personMap.put(key, p);
                 this.people.add(p);
             }
-            Person person = personMap.get(key);
 
-            Image img = readImageFile(f, person.getId());
+            Person person = personMap.get(key);
+            Image  img    = readImageFile(f, person.getId());
             if (img != null) this.images.add(img);
         }
 
@@ -103,34 +97,27 @@ public class DataSet {
     }
 
     /**
-     * Convenience constructor that loads the default test dataset from
-     * {@code Tests/ImagesTest1}.
+     * Convenience constructor that loads the default dataset from
+     * {@value #DEFAULT_DATASET_PATH}.
      *
      * @throws IOException if the default directory cannot be read
      */
     public DataSet() throws IOException {
-        this("DataSets/originale");
+        this(DEFAULT_DATASET_PATH);
     }
 
-    /**
-     * Capitalises the first character of a string and lowercases the rest.
-     *
-     * @param s the string to capitalise; may be {@code null} or empty
-     * @return the capitalised string, or the original value if null/empty
-     */
-    private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return s;
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1).toLowerCase();
-    }
+    // ── Getters / Setters ──────────────────────────────────────────
 
-    public double[][] getEigenFaces() { return eigenFaces; }
-    public void setEigenFaces(double[][] e) { this.eigenFaces = e; }
-    public double[] getEigenValues() { return eigenValues; }
-    public void setEigenValues(double[] v) { this.eigenValues = v; }
-    public double[] getMeanFace() { return meanFace; }
-    public void setMeanFace(double[] m) { this.meanFace = m; }
-    public List<Image> getImages() { return images; }
-    public List<Person> getPeople() { return people; }
+    public double[][] getEigenFaces()              { return eigenFaces; }
+    public void       setEigenFaces(double[][] e)  { this.eigenFaces = e; }
+    public double[]   getEigenValues()             { return eigenValues; }
+    public void       setEigenValues(double[] v)   { this.eigenValues = v; }
+    public double[]   getMeanFace()                { return meanFace; }
+    public void       setMeanFace(double[] m)      { this.meanFace = m; }
+    public List<Image>  getImages()                { return images; }
+    public List<Person> getPeople()                { return people; }
+
+    // ── Public API — dataset mutation ──────────────────────────────
 
     /**
      * Appends an image to the dataset.
@@ -149,8 +136,8 @@ public class DataSet {
     /**
      * Adds a new person and all images found in the provided directory.
      *
-     * @param firstName person's first name
-     * @param lastName  person's last name
+     * @param firstName     person's first name
+     * @param lastName      person's last name
      * @param directoryPath directory containing the person's images
      * @return the created {@link Person}
      * @throws IOException if the directory is invalid or no readable images are found
@@ -159,38 +146,35 @@ public class DataSet {
         if (firstName == null || firstName.isEmpty() || lastName == null || lastName.isEmpty()) {
             throw new IOException("Firstname and lastname are required.");
         }
-        File dir = new File(directoryPath);
+
+        File       dir   = new File(directoryPath);
         List<File> files = listImageFiles(dir);
         if (files.isEmpty()) {
             throw new IOException("No images found in: " + directoryPath);
         }
 
-        int newId = people.stream().mapToInt(Person::getId).max().orElse(-1) + 1;
-        Person p = new Person(newId, capitalize(firstName), capitalize(lastName), dir.getAbsolutePath());
+        int    newId = people.stream().mapToInt(Person::getId).max().orElse(-1) + 1;
+        Person p     = new Person(newId, capitalize(firstName), capitalize(lastName), dir.getAbsolutePath());
         people.add(p);
 
         int added = 0;
         for (File f : files) {
             Image img = readImageFile(f, p.getId());
-            if (img != null) {
-                images.add(img);
-                added++;
-            }
+            if (img != null) { images.add(img); added++; }
         }
 
         if (added == 0) {
             people.remove(p);
             throw new IOException("No readable images found in: " + directoryPath);
         }
-
         return p;
     }
 
     /**
      * Adds a new person and the specified image files.
      *
-     * @param firstName person's first name
-     * @param lastName  person's last name
+     * @param firstName  person's first name
+     * @param lastName   person's last name
      * @param imageFiles list of image files to add for this person
      * @return the created {@link Person}
      * @throws IOException if no readable images are found
@@ -203,7 +187,7 @@ public class DataSet {
             throw new IOException("At least one image file is required.");
         }
 
-        int newId = people.stream().mapToInt(Person::getId).max().orElse(-1) + 1;
+        int    newId        = people.stream().mapToInt(Person::getId).max().orElse(-1) + 1;
         String referenceDir = imageFiles.get(0).getParent() != null
                 ? imageFiles.get(0).getParent()
                 : System.getProperty("user.dir");
@@ -213,41 +197,53 @@ public class DataSet {
         int added = 0;
         for (File f : imageFiles) {
             Image img = readImageFile(f, p.getId());
-            if (img != null) {
-                images.add(img);
-                added++;
-            }
+            if (img != null) { images.add(img); added++; }
         }
 
         if (added == 0) {
             people.remove(p);
             throw new IOException("No readable images found in the provided files.");
         }
-
         return p;
     }
 
-    /**
-     * Returns a concise summary of the dataset size.
-     *
-     * @return formatted string representation
-     */
     @Override
-    
     public String toString() {
         return "DataSet{people=" + people.size() + ", images=" + images.size() + "}";
     }
 
+    // ── Private helpers ────────────────────────────────────────────
+
+    /**
+     * Capitalises the first character of a string and lowercases the rest.
+     *
+     * @param s the string to capitalise
+     * @return capitalised string, or the original value if null/empty
+     */
+    private static String capitalize(String s) {
+        if (s == null || s.isEmpty()) return s;
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1).toLowerCase();
+    }
+
+    /**
+     * Returns {@code true} if the file has a recognised image extension.
+     */
     private static boolean isImageFile(File f) {
         String name = f.getName().toLowerCase();
         return name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".png");
     }
 
+    /**
+     * Recursively lists all image files in {@code dir}, sorted alphabetically.
+     *
+     * @param dir root directory to scan
+     * @return sorted list of image files
+     * @throws IOException if {@code dir} does not exist or is not a directory
+     */
     private static List<File> listImageFiles(File dir) throws IOException {
-        if (!dir.exists() || !dir.isDirectory()){
+        if (!dir.exists() || !dir.isDirectory()) {
             throw new IOException("Directory not found: " + dir.getPath());
         }
-
         List<File> files = new ArrayList<>();
         try (Stream<Path> paths = Files.walk(dir.toPath())) {
             paths.filter(Files::isRegularFile)
@@ -259,22 +255,26 @@ public class DataSet {
         return files;
     }
 
+    /**
+     * Reads an image file and returns it as an {@link Image}, or {@code null} if unreadable.
+     *
+     * @param f        image file to read
+     * @param personId id to assign to the resulting {@link Image}
+     * @return parsed {@link Image}, or {@code null} on failure
+     * @throws IOException if the file cannot be opened
+     */
     private static Image readImageFile(File f, int personId) throws IOException {
         BufferedImage bImg = ImageIO.read(f);
         if (bImg == null) {
             System.err.println("Unreadable image, skipped: " + f.getName());
             return null;
         }
-
         int w = bImg.getWidth();
         int h = bImg.getHeight();
-
         double[][] pixels = new double[h][w];
-        for (int row = 0; row < h; row++){
-            for (int col = 0; col < w; col++){
+        for (int row = 0; row < h; row++)
+            for (int col = 0; col < w; col++)
                 pixels[row][col] = bImg.getRGB(col, row);
-            }
-        }
         return new Image(personId, w, h, pixels);
     }
 }

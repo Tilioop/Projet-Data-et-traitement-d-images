@@ -14,27 +14,77 @@ import javafx.scene.shape.Circle;
 
 public class NavBar {
 
+    // ── Constants ──────────────────────────────────────────────────
+
+    private static final int    LOGO_RADIUS        = 12;
+    private static final int    LOGO_INNER_OFFSET  = -8;
+    private static final int    LOGO_SIZE          = 28;
+    private static final int    NAV_HEIGHT         = 56;
+    private static final int    NAV_PADDING_H      = 30;
+    private static final int    STATUS_SPACING     = 5;
+    private static final int    CENTER_SPACING     = 8;
+    private static final int    BRAND_SPACING      = 8;
+
+    // ── Fields ─────────────────────────────────────────────────────
+
     private final HBox root;
-    private final Button btnComparer;
-    private final Button btnDatabase;
-    private final Label countTxt;
+    private Button btnComparer;
+    private Button btnDatabase;
+    private Label  countTxt;
+
+    // ── Constructor ────────────────────────────────────────────────
 
     public NavBar(Runnable onComparer, Runnable onDatabase) {
+        HBox brand      = buildBrand();
+        HBox centerBtns = buildCenterButtons(onComparer, onDatabase);
+        HBox statusBadge = buildStatusBadge();
 
-        // ── Logo (deux cercles imbriqués) ────────────────────────────
-        Circle outerCircle = new Circle(12);
+        Region spacerL = new Region();
+        Region spacerR = new Region();
+        HBox.setHgrow(spacerL, Priority.ALWAYS);
+        HBox.setHgrow(spacerR, Priority.ALWAYS);
+
+        root = new HBox(brand, spacerL, centerBtns, spacerR, statusBadge);
+        root.setAlignment(Pos.CENTER_LEFT);
+        root.setPadding(new Insets(0, NAV_PADDING_H, 0, NAV_PADDING_H));
+        root.setPrefHeight(NAV_HEIGHT);
+        root.getStyleClass().add("nav-bar");
+
+        setActive(btnComparer);
+    }
+
+    // ── Public API ─────────────────────────────────────────────────
+
+    /**
+     * Updates the status badge with the actual number of people in the dataset.
+     *
+     * @param count number of identified people
+     */
+    public void updatePersonCount(int count) {
+        String suffix = count > 1 ? "s" : "";
+        countTxt.setText(count + " personne" + suffix + " identifiée" + suffix);
+    }
+
+    public void setActiveComparer() { setActive(btnComparer); }
+    public void setActiveDatabase() { setActive(btnDatabase); }
+
+    public Node getRoot() { return root; }
+
+    // ── Private helpers ────────────────────────────────────────────
+
+    private HBox buildBrand() {
+        Circle outerCircle = new Circle(LOGO_RADIUS);
         outerCircle.getStyleClass().add("logo-outer");
 
-        Circle innerCircle = new Circle(12);
+        Circle innerCircle = new Circle(LOGO_RADIUS);
         innerCircle.getStyleClass().add("logo-inner");
-        innerCircle.setTranslateX(-8);
-        innerCircle.setTranslateY(-8);
+        innerCircle.setTranslateX(LOGO_INNER_OFFSET);
+        innerCircle.setTranslateY(LOGO_INNER_OFFSET);
 
         StackPane logo = new StackPane(outerCircle, innerCircle);
-        logo.setPrefSize(28, 28);
-        logo.setMaxSize(28, 28);
+        logo.setPrefSize(LOGO_SIZE, LOGO_SIZE);
+        logo.setMaxSize(LOGO_SIZE, LOGO_SIZE);
 
-        // ── Textes marque ────────────────────────────────────────────
         Label brandTitle = new Label("Reconnaissance Faciale ");
         brandTitle.getStyleClass().add("nav-brand-title");
 
@@ -49,12 +99,14 @@ public class NavBar {
 
         VBox brandText = new VBox(1, titleRow, brandSub);
 
-        HBox brand = new HBox(8, logo, brandText);
+        HBox brand = new HBox(BRAND_SPACING, logo, brandText);
         brand.setAlignment(Pos.CENTER_LEFT);
+        return brand;
+    }
 
-        // ── Boutons navigation (pills) ───────────────────────────────
-        btnComparer  = new Button("⇅  Comparer");
-        btnDatabase  = new Button("☰  Base de données");
+    private HBox buildCenterButtons(Runnable onComparer, Runnable onDatabase) {
+        btnComparer = new Button("⇅  Comparer");
+        btnDatabase = new Button("☰  Base de données");
 
         btnComparer.getStyleClass().add("nav-btn");
         btnDatabase.getStyleClass().add("nav-btn");
@@ -62,48 +114,27 @@ public class NavBar {
         btnComparer.setOnAction(e -> { setActive(btnComparer); onComparer.run(); });
         btnDatabase.setOnAction(e -> { setActive(btnDatabase); onDatabase.run(); });
 
-        HBox centerBtns = new HBox(8, btnComparer, btnDatabase);
-        centerBtns.setAlignment(Pos.CENTER);
+        HBox box = new HBox(CENTER_SPACING, btnComparer, btnDatabase);
+        box.setAlignment(Pos.CENTER);
+        return box;
+    }
 
-        // ── Badge statut (vert clair) ────────────────────────────────
+    private HBox buildStatusBadge() {
         Label dot = new Label("●");
         dot.getStyleClass().add("status-dot");
 
         countTxt = new Label("0 personnes identifiées");
         countTxt.getStyleClass().add("status-text");
 
-        HBox statusBadge = new HBox(5, dot, countTxt);
-        statusBadge.setAlignment(Pos.CENTER);
-        statusBadge.getStyleClass().add("status-badge");
-
-        // ── Spacers ──────────────────────────────────────────────────
-        Region spacerL = new Region();
-        Region spacerR = new Region();
-        HBox.setHgrow(spacerL, Priority.ALWAYS);
-        HBox.setHgrow(spacerR, Priority.ALWAYS);
-
-        root = new HBox(brand, spacerL, centerBtns, spacerR, statusBadge);
-        root.setAlignment(Pos.CENTER_LEFT);
-        root.setPadding(new Insets(0, 30, 0, 30));
-        root.setPrefHeight(56);
-        root.getStyleClass().add("nav-bar");
-
-        setActive(btnComparer);
+        HBox badge = new HBox(STATUS_SPACING, dot, countTxt);
+        badge.setAlignment(Pos.CENTER);
+        badge.getStyleClass().add("status-badge");
+        return badge;
     }
-
-    /** Met à jour le badge avec le nombre réel de personnes dans le dataset. */
-    public void updatePersonCount(int count) {
-        countTxt.setText(count + " personne" + (count > 1 ? "s" : "") + " identifiée" + (count > 1 ? "s" : ""));
-    }
-
-    public void setActiveComparer() { setActive(btnComparer); }
-    public void setActiveDatabase() { setActive(btnDatabase); }
 
     private void setActive(Button active) {
         btnComparer.getStyleClass().removeAll("nav-active");
         btnDatabase.getStyleClass().removeAll("nav-active");
         active.getStyleClass().add("nav-active");
     }
-
-    public Node getRoot() { return root; }
 }

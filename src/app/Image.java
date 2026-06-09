@@ -5,8 +5,8 @@ package app;
  *
  * <p>Pixel values are context-dependent:
  * <ul>
- *   <li>Raw images loaded from disk store packed RGB integers ({@code (r << 16) | (g << 8) | b}) as {@code double} values.</li>
- *   <li>After {@link tools.ImageTools#convertGray} the values are floating-point luminance levels in {@code [0.0, 255.0]}.</li>
+ *   <li>Raw images loaded from disk store packed RGB integers {@code (r << 16) | (g << 8) | b}.</li>
+ *   <li>After {@link tools.ImageTools#convertGray} the values are luminance levels in {@code [0.0, 255.0]}.</li>
  *   <li>After centering or PCA operations the values may be negative.</li>
  * </ul>
  *
@@ -14,13 +14,16 @@ package app;
  * it matches {@link Person#getId()} for training images, and is {@code 0}
  * for synthetic images produced by {@link tools.ImageTools#matrix}.
  */
-
 public class Image {
 
-    private int id;
-    private int width;
-    private int height;
-    private double[][] pixel;
+    // ── Fields ─────────────────────────────────────────────────────
+
+    private final int        id;
+    private final int        width;
+    private final int        height;
+    private final double[][] pixel;
+
+    // ── Constructor ────────────────────────────────────────────────
 
     /**
      * Constructs an Image with the given dimensions and pixel data.
@@ -37,18 +40,14 @@ public class Image {
         this.pixel  = pixel;
     }
 
-    public int getId() { return id; }   
-    public int getWidth() { return width; }
-    public int getHeight() { return height;}
-    public double[][] getPixel() { return pixel; }
-    public double getSize() { return width * height; }
+    // ── Accessors ──────────────────────────────────────────────────
 
-    /**
-     * Returns a concise string representation containing the id, dimensions
-     * and total pixel count.
-     *
-     * @return formatted string representation
-     */
+    public int        getId()     { return id; }
+    public int        getWidth()  { return width; }
+    public int        getHeight() { return height; }
+    public double[][] getPixel()  { return pixel; }
+    public double     getSize()   { return width * height; }
+
     @Override
     public String toString() {
         return "id=" + id + ", width=" + width + ", height=" + height + ", size=" + getSize();

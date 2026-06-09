@@ -5,9 +5,11 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Consumer;
 
 import app.DataSet;
 import app.Person;
@@ -21,82 +23,174 @@ import javafx.scene.layout.*;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
-import javafx.stage.Stage;
 import javafx.stage.Window;
 
 public class DatabaseView {
 
-    private final HBox root;
+    // ── Constants ──────────────────────────────────────────────────
 
-    // References mutables pour mise a jour dynamique
+    private static final int    SIDEBAR_WIDTH     = 170;
+    private static final int    SIDEBAR_SPACING   = 12;
+    private static final int    THUMB_SIZE        = 36;
+    private static final int    THUMB_ARC         = 8;
+    private static final int    BIG_IMAGE_SIZE    = 200;
+    private static final int    COUNTER_SPACING   = 16;
+    private static final String STYLE_COUNTER_NUM = "-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #2D3748;";
+    private static final String STYLE_COUNTER_LBL = "-fx-font-size: 11px; -fx-text-fill: #718096;";
+    private static final String STYLE_SEARCH      = "-fx-background-color:white;-fx-border-color:#E2E8F0;"
+                                                  + "-fx-border-radius:6;-fx-background-radius:6;"
+                                                  + "-fx-padding:6 10;-fx-font-size:12px;";
+    private static final String STYLE_SIDEBAR     = "-fx-background-color:white;-fx-border-color:#E2E8F0;"
+                                                  + "-fx-border-width:0 1 0 0;";
+    private static final String STYLE_SUBTITLE    = "-fx-font-size:12px;-fx-text-fill:#A0AEC0;";
+    private static final String STYLE_PCA_BADGE   = "-fx-background-color:#FFFFF0;-fx-border-color:#F6E05E;"
+                                                  + "-fx-border-width:1;-fx-border-radius:20;"
+                                                  + "-fx-background-radius:20;-fx-padding:3 12;"
+                                                  + "-fx-font-size:11px;-fx-text-fill:#744210;";
+    private static final String STYLE_HEADER_COL  = "-fx-font-size:11px;-fx-font-weight:bold;-fx-text-fill:#718096;";
+    private static final String STYLE_HEADER_ROW  = "-fx-background-color:#EDF2F7;-fx-background-radius:6;";
+    private static final String STYLE_THUMB_BLANK = "-fx-background-color:linear-gradient(to bottom,#718096,#4A5568);"
+                                                  + "-fx-background-radius:6;";
+    private static final String STYLE_BTN_VIEW    = "-fx-background-color:#4FD1C5;-fx-text-fill:white;"
+                                                  + "-fx-background-radius:5;-fx-font-size:11px;"
+                                                  + "-fx-padding:4 8;-fx-cursor:hand;";
+    private static final String STYLE_BTN_DEL     = "-fx-background-color:#FC8181;-fx-text-fill:white;"
+                                                  + "-fx-background-radius:5;-fx-font-size:11px;"
+                                                  + "-fx-padding:4 8;-fx-cursor:hand;";
+    private static final String STYLE_ROW_COL     = "-fx-text-fill:#718096;-fx-font-size:12px;";
+    private static final String STYLE_APPLY_BTN   = "-fx-background-color:#E53E3E;-fx-text-fill:white;"
+                                                  + "-fx-font-size:12px;-fx-font-weight:bold;"
+                                                  + "-fx-background-radius:7;-fx-border-color:#E53E3E;"
+                                                  + "-fx-border-width:1;-fx-border-radius:7;-fx-padding:7 10;"
+                                                  + "-fx-cursor:hand;-fx-alignment:CENTER-LEFT;";
+
+    private static final String[] TABLE_COLS   = {"NOM", "ID", "DATE", "FORMAT", "ACTIONS"};
+    private static final double[] TABLE_WIDTHS = {260, 120, 140, 100, 120};
+
+    // ── Fields ─────────────────────────────────────────────────────
+
+    private final HBox              root;
     private final DataSet           dataset;
     private final List<Person>      people;
-    private final VBox              list;
     private final Label             countVisages;
     private final Label             subtitle;
-    private final Label             btnSupprimer;
-    private final List<Person>      selected = new ArrayList<>();
-    private final Runnable          onModelRefresh;
+    private final Consumer<Runnable> onModelRefresh;
+    private final List<Person>      selected       = new ArrayList<>();
+    private 	  VBox              list;
 
-    public DatabaseView(DataSet dataset, Window owner, Runnable onModelRefresh) {
+    // Deferred retrain state
+    private boolean pendingRetrain = false;
+    private boolean retraining     = false;
+    private Button  btnApply;
+    private Button  btnSupprimer;
+    private VBox    sidebar;
+
+    // ── Constructor ────────────────────────────────────────────────
+
+    public DatabaseView(DataSet dataset, Window owner, Consumer<Runnable> onModelRefresh) {
         if (dataset == null) throw new IllegalArgumentException("dataset is null");
-        this.dataset = dataset;
-        this.people = dataset.getPeople();
+        this.dataset        = dataset;
+        this.people         = dataset.getPeople();
         this.onModelRefresh = onModelRefresh;
 
-        // ── Bandeau gauche ───────────────────────────────────────────
-
         countVisages = new Label(String.valueOf(people.size()));
-        countVisages.setStyle("-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #2D3748;");
+        countVisages.setStyle(STYLE_COUNTER_NUM);
+
+        subtitle = new Label(people.size() + " visages enregistrés");
+        subtitle.setStyle(STYLE_SUBTITLE);
+
+        btnSupprimer = buildSideBtn("Supprimer (0)", "white", "#718096", false);
+        sidebar = buildSidebar(owner, btnSupprimer);
+        VBox mainPanel = buildMainPanel();
+
+        root = new HBox(sidebar, mainPanel);
+        HBox.setHgrow(mainPanel, Priority.ALWAYS);
+
+        bindActions(owner, btnSupprimer);
+    }
+
+    // ── Public API ─────────────────────────────────────────────────
+
+    public Node getRoot() { return root; }
+
+    // ── Private — layout builders ──────────────────────────────────
+
+    private VBox buildSidebar(Window owner, Button btnSupprimer) {
         Label countVisagesLbl = new Label("Visages");
-        countVisagesLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #718096;");
+        countVisagesLbl.setStyle(STYLE_COUNTER_LBL);
 
         Label countEigen = new Label("20");
-        countEigen.setStyle("-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #2D3748;");
+        countEigen.setStyle(STYLE_COUNTER_NUM);
         Label countEigenLbl = new Label("Eigenfaces");
-        countEigenLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #718096;");
+        countEigenLbl.setStyle(STYLE_COUNTER_LBL);
 
-        VBox countBox1 = new VBox(0, countVisages, countVisagesLbl); countBox1.setAlignment(Pos.CENTER);
-        VBox countBox2 = new VBox(0, countEigen,   countEigenLbl);   countBox2.setAlignment(Pos.CENTER);
+        VBox countBox1 = new VBox(0, countVisages, countVisagesLbl);
+        countBox1.setAlignment(Pos.CENTER);
+        VBox countBox2 = new VBox(0, countEigen, countEigenLbl);
+        countBox2.setAlignment(Pos.CENTER);
 
-        HBox counters = new HBox(16, countBox1, countBox2);
+        HBox counters = new HBox(COUNTER_SPACING, countBox1, countBox2);
         counters.setAlignment(Pos.CENTER);
         counters.setPadding(new Insets(10, 0, 10, 0));
 
         TextField searchField = new TextField();
         searchField.setPromptText("Rechercher...");
-        searchField.setStyle("-fx-background-color:white;-fx-border-color:#E2E8F0;"
-            + "-fx-border-radius:6;-fx-background-radius:6;-fx-padding:6 10;-fx-font-size:12px;");
+        searchField.setStyle(STYLE_SEARCH);
         searchField.setMaxWidth(Double.MAX_VALUE);
 
-        Button btnAjouter   = buildSideBtn("+ Ajouter un visage",  "#4FD1C5", "white",   true);
-        btnSupprimer        = new Label("Supprimer (0)");           // mis a jour dynamiquement
-        Button btnSupprimerBtn = buildSideBtn("Supprimer (0)",      "white",   "#718096", false);
-        Button btnExporter  = buildSideBtn("Exporter la base",      "white",   "#4A5568", false);
-        Button btnImporter  = buildSideBtn("Importer des visages",  "white",   "#4A5568", false);
+        Button btnAjouter  = buildSideBtn("+ Ajouter un visage",  "#4FD1C5", "white",   true);
+        Button btnExporter = buildSideBtn("Exporter la base",      "white",   "#4A5568", false);
+        Button btnImporter = buildSideBtn("Importer des visages",  "white",   "#4A5568", false);
 
-        Region spacer = new Region(); VBox.setVgrow(spacer, Priority.ALWAYS);
+        btnApply = new Button("⚠ Appliquer les modifications");
+        btnApply.setMaxWidth(Double.MAX_VALUE);
+        btnApply.setStyle(STYLE_APPLY_BTN);
+        btnApply.setVisible(false);
+        btnApply.setManaged(false);
+        btnApply.setOnAction(e -> applyRetrain());
 
-        VBox sidebar = new VBox(12, counters, new Separator(), searchField, new Separator(),
-                btnAjouter, btnSupprimerBtn, new Separator(), btnExporter, btnImporter, spacer);
-        sidebar.setPadding(new Insets(16, 14, 16, 14));
-        sidebar.setPrefWidth(170); sidebar.setMinWidth(170); sidebar.setMaxWidth(170);
-        sidebar.setStyle("-fx-background-color:white;-fx-border-color:#E2E8F0;-fx-border-width:0 1 0 0;");
+        Region spacer = new Region();
+        VBox.setVgrow(spacer, Priority.ALWAYS);
 
-        // ── Panneau principal ────────────────────────────────────────
+        VBox bar = new VBox(SIDEBAR_SPACING, counters, new Separator(), searchField,
+                new Separator(), btnAjouter, btnSupprimer, new Separator(),
+                btnExporter, btnImporter, spacer, btnApply);
+        bar.setPadding(new Insets(16, 14, 16, 14));
+        bar.setPrefWidth(SIDEBAR_WIDTH);
+        bar.setMinWidth(SIDEBAR_WIDTH);
+        bar.setMaxWidth(SIDEBAR_WIDTH);
+        bar.setStyle(STYLE_SIDEBAR);
 
-        Label title = new Label("Base de R\u00e9f\u00e9rence");
+        searchField.textProperty().addListener((obs, old, val) -> {
+            list.getChildren().clear();
+            String q = val.toLowerCase().trim();
+            people.stream()
+                .filter(p -> (p.getFirstName() + " " + p.getLastName()).toLowerCase().contains(q))
+                .forEach(p -> list.getChildren().add(buildRow(p, btnSupprimer)));
+            if (list.getChildren().isEmpty()) {
+                Label empty = new Label("Aucun résultat pour \"" + val + "\".");
+                empty.getStyleClass().add("db-empty");
+                list.getChildren().add(empty);
+            }
+        });
+
+        btnAjouter.setOnAction(e  -> handleAjouter(owner));
+        btnExporter.setOnAction(e -> handleExporter(owner));
+        btnImporter.setOnAction(e -> handleImporter(owner));
+
+        return bar;
+    }
+
+    private VBox buildMainPanel() {
+        Label title = new Label("Base de Référence");
         title.getStyleClass().add("db-title");
 
-        subtitle = new Label(people.size() + " visages enregistr\u00e9s");
-        subtitle.setStyle("-fx-font-size:12px;-fx-text-fill:#A0AEC0;");
+        Label pcaBadge = new Label("PCA · k=20 composantes");
+        pcaBadge.setStyle(STYLE_PCA_BADGE);
 
-        Label pcaBadge = new Label("PCA \u00b7 k=20 composantes");
-        pcaBadge.setStyle("-fx-background-color:#FFFFF0;-fx-border-color:#F6E05E;-fx-border-width:1;"
-            + "-fx-border-radius:20;-fx-background-radius:20;-fx-padding:3 12;"
-            + "-fx-font-size:11px;-fx-text-fill:#744210;");
+        Region hSpacer = new Region();
+        HBox.setHgrow(hSpacer, Priority.ALWAYS);
 
-        Region hSpacer = new Region(); HBox.setHgrow(hSpacer, Priority.ALWAYS);
         HBox titleRow = new HBox(8, new VBox(2, title, subtitle), hSpacer, pcaBadge);
         titleRow.setAlignment(Pos.CENTER_LEFT);
 
@@ -110,308 +204,67 @@ public class DatabaseView {
         scroll.setStyle("-fx-background-color:transparent;-fx-background:transparent;");
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        VBox mainPanel = new VBox(14, titleRow, buildTableHeader(), scroll);
-        mainPanel.setPadding(new Insets(24));
-        mainPanel.getStyleClass().add("db-view");
-        HBox.setHgrow(mainPanel, Priority.ALWAYS);
-
-        root = new HBox(sidebar, mainPanel);
-        HBox.setHgrow(mainPanel, Priority.ALWAYS);
-
-        // ── Actions des boutons ──────────────────────────────────────
-
-        // Recherche en temps reel
-        searchField.textProperty().addListener((obs, old, val) -> {
-            list.getChildren().clear();
-            String q = val.toLowerCase().trim();
-            people.stream()
-                .filter(p -> (p.getFirstName() + " " + p.getLastName()).toLowerCase().contains(q))
-                .forEach(p -> list.getChildren().add(buildRow(p, btnSupprimerBtn)));
-            if (list.getChildren().isEmpty()) {
-                Label empty = new Label("Aucun r\u00e9sultat pour \"" + val + "\".");
-                empty.getStyleClass().add("db-empty");
-                list.getChildren().add(empty);
-            }
-        });
-
-        // Ajouter : choisir une image pour une nouvelle personne
-        btnAjouter.setOnAction(e -> {
-            // Dialogue : prenom + nom
-            Dialog<String[]> dialog = new Dialog<>();
-            dialog.setTitle("Ajouter une personne");
-            dialog.setHeaderText("Renseignez le pr\u00e9nom et le nom");
-
-            TextField tfPrenom = new TextField(); tfPrenom.setPromptText("Pr\u00e9nom");
-            TextField tfNom    = new TextField(); tfNom.setPromptText("Nom");
-            VBox form = new VBox(8, new Label("Pr\u00e9nom :"), tfPrenom, new Label("Nom :"), tfNom);
-            form.setPadding(new Insets(10));
-            dialog.getDialogPane().setContent(form);
-            dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-            dialog.setResultConverter(bt -> bt == ButtonType.OK
-                ? new String[]{tfPrenom.getText().trim(), tfNom.getText().trim()} : null);
-
-            dialog.showAndWait().ifPresent(parts -> {
-                if (parts[0].isEmpty() || parts[1].isEmpty()) return;
-
-                FileChooser fc = new FileChooser();
-                fc.setTitle("S\u00e9lectionner une image pour " + parts[0] + " " + parts[1]);
-                fc.getExtensionFilters().add(
-                    new FileChooser.ExtensionFilter("Images", "*.jpg", "*.jpeg", "*.png", "*.pgm")
-                );
-                File file = fc.showOpenDialog(owner);
-                if (file == null) return;
-
-                try {
-                    dataset.addPersonWithImages(parts[0], parts[1], java.util.List.of(file));
-                    refreshList();
-                    updateCounters();
-                    triggerModelRefresh();
-                } catch (IOException ex) {
-                    new Alert(Alert.AlertType.ERROR, "Erreur : " + ex.getMessage()).showAndWait();
-                }
-            });
-        });
-
-        // Supprimer les personnes cochees
-        btnSupprimerBtn.setOnAction(e -> {
-            if (selected.isEmpty()) return;
-            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                "Supprimer " + selected.size() + " personne(s) ?",
-                ButtonType.YES, ButtonType.CANCEL);
-            confirm.setHeaderText("Confirmation");
-            confirm.showAndWait().filter(b -> b == ButtonType.YES).ifPresent(b -> {
-                people.removeAll(selected);
-                selected.clear();
-                refreshList();
-                updateCounters();
-                btnSupprimerBtn.setText("Supprimer (0)");
-            });
-        });
-
-        // Exporter : ecrit un CSV dans un fichier choisi
-        btnExporter.setOnAction(e -> {
-            FileChooser fc = new FileChooser();
-            fc.setTitle("Exporter la base");
-            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
-            fc.setInitialFileName("base_visages.csv");
-            File out = fc.showSaveDialog(owner);
-            if (out == null) return;
-            try (FileWriter fw = new FileWriter(out)) {
-                fw.write("id,prenom,nom,dossier\n");
-                for (Person p : people)
-                    fw.write(p.getId() + "," + p.getFirstName() + ","
-                           + p.getLastName() + "," + p.getPath() + "\n");
-                new Alert(Alert.AlertType.INFORMATION,
-                    "Export r\u00e9ussi : " + out.getAbsolutePath()).showAndWait();
-            } catch (Exception ex) {
-                new Alert(Alert.AlertType.ERROR, "Erreur : " + ex.getMessage()).showAndWait();
-            }
-        });
-
-        // Importer : choisir un dossier → chaque sous-dossier = une personne (prenom_nom)
-        btnImporter.setOnAction(e -> {
-            DirectoryChooser dc = new DirectoryChooser();
-            dc.setTitle("Dossier racine \u00e0 importer (sous-dossiers prenom_nom)");
-            File dir = dc.showDialog(owner);
-            if (dir == null) return;
-            File[] subs = dir.listFiles(File::isDirectory);
-            if (subs == null || subs.length == 0) {
-                // Pas de sous-dossier : on tente d'importer le dossier lui-même
-                String[] parts = dir.getName().split("_", 2);
-                if (parts.length < 2) {
-                    new Alert(Alert.AlertType.WARNING,
-                        "Aucun sous-dossier trouv\u00e9 et nom du dossier invalide (format prenom_nom).")
-                        .showAndWait();
-                    return;
-                }
-                String fn = capitalize(parts[0]), ln = capitalize(parts[1]);
-                boolean exists = people.stream().anyMatch(
-                    p -> p.getFirstName().equalsIgnoreCase(fn) && p.getLastName().equalsIgnoreCase(ln));
-                if (exists) {
-                    new Alert(Alert.AlertType.INFORMATION,
-                        "Cette personne existe d\u00e9j\u00e0 dans la base.").showAndWait();
-                    return;
-                }
-                try {
-                    dataset.addPersonWithFolder(fn, ln, dir.getAbsolutePath());
-                    refreshList();
-                    updateCounters();
-                    triggerModelRefresh();
-                    new Alert(Alert.AlertType.INFORMATION,
-                        "1 personne import\u00e9e depuis le dossier s\u00e9lectionn\u00e9.").showAndWait();
-                } catch (IOException ex) {
-                    new Alert(Alert.AlertType.ERROR, "Erreur : " + ex.getMessage()).showAndWait();
-                }
-                return;
-            }
-            int added = 0;
-            int skipped = 0;
-            for (File sub : subs) {
-                String[] parts = sub.getName().split("_", 2);
-                if (parts.length < 2) { skipped++; continue; }
-                String fn = capitalize(parts[0]), ln = capitalize(parts[1]);
-                boolean exists = people.stream().anyMatch(
-                    p -> p.getFirstName().equalsIgnoreCase(fn) && p.getLastName().equalsIgnoreCase(ln));
-                if (exists) {
-                    skipped++;
-                    continue;
-                }
-                try {
-                    dataset.addPersonWithFolder(fn, ln, sub.getAbsolutePath());
-                    added++;
-                } catch (IOException ex) {
-                    skipped++;
-                }
-            }
-            refreshList();
-            updateCounters();
-            if (added > 0) {
-                triggerModelRefresh();
-            }
-            String msg = added + " personne(s) import\u00e9e(s).";
-            if (skipped > 0) msg += " " + skipped + " dossier(s) ignor\u00e9(s).";
-            new Alert(Alert.AlertType.INFORMATION, msg).showAndWait();
-        });
+        VBox panel = new VBox(14, titleRow, buildTableHeader(), scroll);
+        panel.setPadding(new Insets(24));
+        panel.getStyleClass().add("db-view");
+        HBox.setHgrow(panel, Priority.ALWAYS);
+        return panel;
     }
-
-    // ── Rafraichit la liste ───────────────────────────────────────
-
-    private void refreshList() {
-        list.getChildren().clear();
-        if (people.isEmpty()) {
-            Label empty = new Label("Aucune personne dans la base de donn\u00e9es.");
-            empty.getStyleClass().add("db-empty");
-            list.getChildren().add(empty);
-        } else {
-            // Bouton supprimer factice pour passer la reference — cree une fois en dehors
-            // On remet a jour le vrai bouton via updateCounters()
-            for (Person p : people)
-                list.getChildren().add(buildRow(p, null));
-        }
-    }
-
-    private void updateCounters() {
-        countVisages.setText(String.valueOf(people.size()));
-        subtitle.setText(people.size() + " visages enregistr\u00e9s");
-    }
-
-    // ── Image de la personne ──────────────────────────────────────
-
-    private Image findFirstImage(Person p) {
-        File dir = new File(p.getPath());
-        if (!dir.exists() || !dir.isDirectory()) return null;
-        String fn = p.getFirstName().toLowerCase(), ln = p.getLastName().toLowerCase();
-        File[] files = dir.listFiles(f -> {
-            String n = f.getName().toLowerCase();
-            return (n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png"))
-                && n.startsWith(fn + "_" + ln);
-        });
-        if (files == null || files.length == 0)
-            files = dir.listFiles(f -> { String n = f.getName().toLowerCase();
-                return n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png"); });
-        if (files == null || files.length == 0) return null;
-        Arrays.sort(files, (a, b) -> a.getName().compareTo(b.getName()));
-        try { return new Image(files[0].toURI().toString(), 36, 36, true, true); }
-        catch (Exception ex) { return null; }
-    }
-
-    // ── En-tete tableau ──────────────────────────────────────────
 
     private HBox buildTableHeader() {
         HBox header = new HBox();
         header.setPadding(new Insets(6, 14, 6, 14));
-        header.setStyle("-fx-background-color:#EDF2F7;-fx-background-radius:6;");
-        String[] cols   = {"NOM", "ID", "DATE", "FORMAT", "ACTIONS"};
-        double[] widths = {260, 120, 140, 100, 120};
-        for (int i = 0; i < cols.length; i++) {
-            Label lbl = new Label(cols[i]);
-            lbl.setStyle("-fx-font-size:11px;-fx-font-weight:bold;-fx-text-fill:#718096;");
-            lbl.setMinWidth(widths[i]); lbl.setPrefWidth(widths[i]);
+        header.setStyle(STYLE_HEADER_ROW);
+        for (int i = 0; i < TABLE_COLS.length; i++) {
+            Label lbl = new Label(TABLE_COLS[i]);
+            lbl.setStyle(STYLE_HEADER_COL);
+            lbl.setMinWidth(TABLE_WIDTHS[i]);
+            lbl.setPrefWidth(TABLE_WIDTHS[i]);
             header.getChildren().add(lbl);
         }
         return header;
     }
 
-    // ── Ligne personne ────────────────────────────────────────────
-
     private HBox buildRow(Person p, Button supprimerBtn) {
-        // Checkbox selection
         CheckBox cb = new CheckBox();
         cb.selectedProperty().addListener((obs, old, val) -> {
             if (val) selected.add(p); else selected.remove(p);
-            // Met a jour le label du bouton supprimer si disponible
             if (supprimerBtn != null)
                 supprimerBtn.setText("Supprimer (" + selected.size() + ")");
         });
 
-        // Miniature
-        Node thumb;
-        Image img = findFirstImage(p);
-        if (img != null && !img.isError()) {
-            ImageView iv = new ImageView(img);
-            iv.setFitWidth(36); iv.setFitHeight(36); iv.setPreserveRatio(true);
-            Rectangle clip = new Rectangle(36, 36); clip.setArcWidth(8); clip.setArcHeight(8);
-            iv.setClip(clip); thumb = iv;
-        } else {
-            Region r = new Region(); r.setPrefSize(36, 36); r.setMinSize(36, 36);
-            r.setStyle("-fx-background-color:linear-gradient(to bottom,#718096,#4A5568);"
-                     + "-fx-background-radius:6;");
-            thumb = r;
-        }
+        Node thumb = buildThumb(findFirstImage(p));
 
         Label name = new Label(p.getFirstName() + " " + p.getLastName());
-        name.getStyleClass().add("db-name"); name.setMinWidth(200);
+        name.getStyleClass().add("db-name");
+        name.setMinWidth(200);
 
         Label id = new Label(String.valueOf(p.getId()));
-        id.getStyleClass().add("db-id"); id.setMinWidth(120);
+        id.getStyleClass().add("db-id");
+        id.setMinWidth(120);
 
-        Label date = new Label("\u2014");
-        date.setStyle("-fx-text-fill:#718096;-fx-font-size:12px;"); date.setMinWidth(140);
+        Label date = new Label("—");
+        date.setStyle(STYLE_ROW_COL);
+        date.setMinWidth(140);
 
-        Label format = new Label("150\u00d7150");
-        format.setStyle("-fx-text-fill:#718096;-fx-font-size:12px;"); format.setMinWidth(100);
+        Label format = new Label("150×150");
+        format.setStyle(STYLE_ROW_COL);
+        format.setMinWidth(100);
 
-        // Bouton Voir : ouvre une alerte avec l'image en grand
         Button btnView = new Button("Voir");
-        btnView.setStyle("-fx-background-color:#4FD1C5;-fx-text-fill:white;"
-            + "-fx-background-radius:5;-fx-font-size:11px;-fx-padding:4 8;-fx-cursor:hand;");
-        btnView.setOnAction(e -> {
-            Image big = findBigImage(p);
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle(p.getFirstName() + " " + p.getLastName());
-            alert.setHeaderText(p.getFirstName() + " " + p.getLastName()
-                + "  \u2014  ID #" + p.getId());
-            if (big != null && !big.isError()) {
-                ImageView iv = new ImageView(big);
-                iv.setFitWidth(200); iv.setFitHeight(200); iv.setPreserveRatio(true);
-                alert.setGraphic(iv);
-            }
-            alert.setContentText("Dossier : " + p.getPath());
-            alert.showAndWait();
-        });
+        btnView.setStyle(STYLE_BTN_VIEW);
+        btnView.setOnAction(e -> showPersonDialog(p));
 
-        // Bouton Suppr. : supprime uniquement cette personne
         Button btnDel = new Button("Suppr.");
-        btnDel.setStyle("-fx-background-color:#FC8181;-fx-text-fill:white;"
-            + "-fx-background-radius:5;-fx-font-size:11px;-fx-padding:4 8;-fx-cursor:hand;");
-        btnDel.setOnAction(e -> {
-            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                "Supprimer " + p.getFirstName() + " " + p.getLastName() + " ?",
-                ButtonType.YES, ButtonType.CANCEL);
-            confirm.setHeaderText("Confirmation");
-            confirm.showAndWait().filter(b -> b == ButtonType.YES).ifPresent(b -> {
-                people.remove(p);
-                selected.remove(p);
-                refreshList();
-                updateCounters();
-            });
-        });
+        btnDel.setStyle(STYLE_BTN_DEL);
+        btnDel.setOnAction(e -> confirmDeleteOne(p));
 
         HBox actions = new HBox(6, btnView, btnDel);
         actions.setAlignment(Pos.CENTER_LEFT);
 
         HBox nameBox = new HBox(8, cb, thumb, name);
-        nameBox.setAlignment(Pos.CENTER_LEFT); nameBox.setMinWidth(260);
+        nameBox.setAlignment(Pos.CENTER_LEFT);
+        nameBox.setMinWidth(260);
 
         HBox row = new HBox(0, nameBox, id, date, format, actions);
         row.setAlignment(Pos.CENTER_LEFT);
@@ -420,27 +273,26 @@ public class DatabaseView {
         return row;
     }
 
-    private Image findBigImage(Person p) {
-        File dir = new File(p.getPath());
-        if (!dir.exists() || !dir.isDirectory()) return null;
-        String fn = p.getFirstName().toLowerCase(), ln = p.getLastName().toLowerCase();
-        File[] files = dir.listFiles(f -> {
-            String n = f.getName().toLowerCase();
-            return (n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png"))
-                && n.startsWith(fn + "_" + ln);
-        });
-        if (files == null || files.length == 0)
-            files = dir.listFiles(f -> { String n = f.getName().toLowerCase();
-                return n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png"); });
-        if (files == null || files.length == 0) return null;
-        Arrays.sort(files, (a, b) -> a.getName().compareTo(b.getName()));
-        try { return new Image(files[0].toURI().toString(), 200, 200, true, true); }
-        catch (Exception ex) { return null; }
+    private static Node buildThumb(Image img) {
+        if (img != null && !img.isError()) {
+            ImageView iv = new ImageView(img);
+            iv.setFitWidth(THUMB_SIZE);
+            iv.setFitHeight(THUMB_SIZE);
+            iv.setPreserveRatio(true);
+            Rectangle clip = new Rectangle(THUMB_SIZE, THUMB_SIZE);
+            clip.setArcWidth(THUMB_ARC);
+            clip.setArcHeight(THUMB_ARC);
+            iv.setClip(clip);
+            return iv;
+        }
+        Region r = new Region();
+        r.setPrefSize(THUMB_SIZE, THUMB_SIZE);
+        r.setMinSize(THUMB_SIZE, THUMB_SIZE);
+        r.setStyle(STYLE_THUMB_BLANK);
+        return r;
     }
 
-    // ── Bouton sidebar ────────────────────────────────────────────
-
-    private Button buildSideBtn(String text, String bgColor, String textColor, boolean bold) {
+    private static Button buildSideBtn(String text, String bgColor, String textColor, boolean bold) {
         Button btn = new Button(text);
         btn.setMaxWidth(Double.MAX_VALUE);
         btn.setStyle("-fx-background-color:" + bgColor + ";-fx-text-fill:" + textColor + ";"
@@ -452,14 +304,282 @@ public class DatabaseView {
         return btn;
     }
 
+    // ── Private — retrain management ───────────────────────────────
+
+    /**
+     * Marque qu'un retrain est nécessaire et affiche le bouton "Appliquer".
+     * N'entraîne pas immédiatement.
+     */
+    private void markPendingRetrain() {
+        pendingRetrain = true;
+        btnApply.setVisible(true);
+        btnApply.setManaged(true);
+    }
+
+    /**
+     * Lance le retrain en background. Affiche un spinner inline dans la sidebar
+     * et désactive les boutons pendant le calcul.
+     */
+    private void applyRetrain() {
+        if (retraining || !pendingRetrain || onModelRefresh == null) return;
+
+        retraining = true;
+        pendingRetrain = false;
+        btnApply.setVisible(false);
+        btnApply.setManaged(false);
+
+        ProgressIndicator spinner = new ProgressIndicator();
+        spinner.setPrefSize(28, 28);
+        Label lbl = new Label("Entraînement…");
+        lbl.setStyle("-fx-font-size:11px;-fx-text-fill:#718096;");
+        HBox spinnerBox = new HBox(8, spinner, lbl);
+        spinnerBox.setAlignment(Pos.CENTER_LEFT);
+        spinnerBox.setPadding(new Insets(4, 0, 4, 0));
+
+        setSidebarDisabled(true);
+        sidebar.getChildren().add(spinnerBox);
+
+        onModelRefresh.accept(() -> {
+            sidebar.getChildren().remove(spinnerBox);
+            setSidebarDisabled(false);
+            retraining = false;
+        });
+    }
+
+    private void setSidebarDisabled(boolean disabled) {
+        sidebar.getChildren().forEach(n -> n.setDisable(disabled));
+    }
+
+    // ── Private — actions ──────────────────────────────────────────
+
+    private void bindActions(Window owner, Button btnSupprimer) {
+        btnSupprimer.setOnAction(e -> {
+            if (selected.isEmpty()) return;
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                "Supprimer " + selected.size() + " personne(s) ?",
+                ButtonType.YES, ButtonType.CANCEL);
+            confirm.setHeaderText("Confirmation");
+            confirm.showAndWait().filter(b -> b == ButtonType.YES).ifPresent(b -> {
+                people.removeAll(selected);
+                selected.clear();
+                refreshList();
+                updateCounters();
+                btnSupprimer.setText("Supprimer (0)");
+                markPendingRetrain();
+            });
+        });
+    }
+
+    private void handleAjouter(Window owner) {
+        FileChooser fc = new FileChooser();
+        fc.setTitle("Sélectionner une image");
+        fc.getExtensionFilters().add(
+            new FileChooser.ExtensionFilter("Images", "*.jpg", "*.jpeg", "*.png", "*.pgm"));
+        File file = fc.showOpenDialog(owner);
+        if (file == null) return;
+
+        Dialog<String[]> dialog = new Dialog<>();
+        dialog.setTitle("Ajouter une personne");
+        dialog.setHeaderText("Renseignez le prénom et le nom");
+
+        TextField tfPrenom = new TextField();
+        tfPrenom.setPromptText("Prénom");
+        TextField tfNom = new TextField();
+        tfNom.setPromptText("Nom");
+
+        VBox form = new VBox(8, new Label("Prénom :"), tfPrenom, new Label("Nom :"), tfNom);
+        form.setPadding(new Insets(10));
+        dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.setResultConverter(bt -> bt == ButtonType.OK
+            ? new String[]{tfPrenom.getText().trim(), tfNom.getText().trim()} : null);
+
+        dialog.showAndWait().ifPresent(parts -> {
+            if (parts[0].isEmpty() || parts[1].isEmpty()) return;
+
+            String fn = capitalize(parts[0]), ln = capitalize(parts[1]);
+            if (personExists(fn, ln)) {
+                new Alert(Alert.AlertType.WARNING,
+                    fn + " " + ln + " existe déjà dans la base.").showAndWait();
+                return;
+            }
+
+            try {
+                Person added = dataset.addPersonWithImages(fn, ln, List.of(file));
+                copyImageToPersonFolder(file, added);
+                refreshList();
+                updateCounters();
+                markPendingRetrain();
+            } catch (IOException ex) {
+                new Alert(Alert.AlertType.ERROR, "Erreur : " + ex.getMessage()).showAndWait();
+            }
+        });
+    }
+
+    private void handleExporter(Window owner) {
+        FileChooser fc = new FileChooser();
+        fc.setTitle("Exporter la base");
+        fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
+        fc.setInitialFileName("base_visages.csv");
+        File out = fc.showSaveDialog(owner);
+        if (out == null) return;
+        try (FileWriter fw = new FileWriter(out)) {
+            fw.write("id,prenom,nom,dossier\n");
+            for (Person p : people)
+                fw.write(p.getId() + "," + p.getFirstName() + ","
+                       + p.getLastName() + "," + p.getPath() + "\n");
+            new Alert(Alert.AlertType.INFORMATION,
+                "Export réussi : " + out.getAbsolutePath()).showAndWait();
+        } catch (Exception ex) {
+            new Alert(Alert.AlertType.ERROR, "Erreur : " + ex.getMessage()).showAndWait();
+        }
+    }
+
+    private void handleImporter(Window owner) {
+        DirectoryChooser dc = new DirectoryChooser();
+        dc.setTitle("Sélectionner un dossier contenant des images (prenom_nom)");
+        File dir = dc.showDialog(owner);
+        if (dir == null) return;
+
+        String[] parts = dir.getName().split("_", 2);
+        if (parts.length < 2) {
+            new Alert(Alert.AlertType.WARNING,
+                "Nom de dossier invalide. Format attendu : prenom_nom.").showAndWait();
+            return;
+        }
+
+        String fn = capitalize(parts[0]), ln = capitalize(parts[1]);
+        if (personExists(fn, ln)) {
+            new Alert(Alert.AlertType.WARNING,
+                fn + " " + ln + " existe déjà dans la base.").showAndWait();
+            return;
+        }
+
+        try {
+            dataset.addPersonWithFolder(fn, ln, dir.getAbsolutePath());
+            refreshList();
+            updateCounters();
+            markPendingRetrain();
+            new Alert(Alert.AlertType.INFORMATION,
+                fn + " " + ln + " importé(e) avec succès.").showAndWait();
+        } catch (IOException ex) {
+            new Alert(Alert.AlertType.ERROR, "Erreur : " + ex.getMessage()).showAndWait();
+        }
+    }
+
+    private void showPersonDialog(Person p) {
+        Image big = findImage(p, BIG_IMAGE_SIZE);
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(p.getFirstName() + " " + p.getLastName());
+        alert.setHeaderText(p.getFirstName() + " " + p.getLastName() + "  —  ID #" + p.getId());
+        if (big != null && !big.isError()) {
+            ImageView iv = new ImageView(big);
+            iv.setFitWidth(BIG_IMAGE_SIZE);
+            iv.setFitHeight(BIG_IMAGE_SIZE);
+            iv.setPreserveRatio(true);
+            alert.setGraphic(iv);
+        }
+        alert.setContentText("Dossier : " + p.getPath());
+        alert.showAndWait();
+    }
+
+    private void confirmDeleteOne(Person p) {
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+            "Supprimer " + p.getFirstName() + " " + p.getLastName() + " ?",
+            ButtonType.YES, ButtonType.CANCEL);
+        confirm.setHeaderText("Confirmation");
+        confirm.showAndWait().filter(b -> b == ButtonType.YES).ifPresent(b -> {
+            people.remove(p);
+            selected.remove(p);
+            refreshList();
+            updateCounters();
+            markPendingRetrain();
+        });
+    }
+
+    // ── Private — list management ──────────────────────────────────
+
+    private void refreshList() {
+        list.getChildren().clear();
+        if (people.isEmpty()) {
+            Label empty = new Label("Aucune personne dans la base de données.");
+            empty.getStyleClass().add("db-empty");
+            list.getChildren().add(empty);
+        } else {
+            for (Person p : people)
+                list.getChildren().add(buildRow(p, btnSupprimer));
+        }
+    }
+
+    private void updateCounters() {
+        countVisages.setText(String.valueOf(people.size()));
+        subtitle.setText(people.size() + " visages enregistrés");
+    }
+
+    // ── Private — image lookup ─────────────────────────────────────
+
+    private Image findFirstImage(Person p) {
+        return findImage(p, THUMB_SIZE);
+    }
+
+    private static Image findImage(Person p, int size) {
+        File dir = new File(p.getPath());
+        if (!dir.exists() || !dir.isDirectory()) return null;
+
+        String fn = p.getFirstName().toLowerCase();
+        String ln = p.getLastName().toLowerCase();
+
+        File[] files = dir.listFiles(f -> {
+            String n = f.getName().toLowerCase();
+            return (n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png"))
+                && n.startsWith(fn + "_" + ln);
+        });
+        if (files == null || files.length == 0) {
+            files = dir.listFiles(f -> {
+                String n = f.getName().toLowerCase();
+                return n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png");
+            });
+        }
+        if (files == null || files.length == 0) return null;
+        Arrays.sort(files, Comparator.comparing(File::getName));
+        try {
+            return new Image(files[0].toURI().toString(), size, size, true, true);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    // ── Private — helpers ──────────────────────────────────────────
+
+    private boolean personExists(String firstName, String lastName) {
+        return people.stream().anyMatch(p ->
+            p.getFirstName().equalsIgnoreCase(firstName)
+            && p.getLastName().equalsIgnoreCase(lastName));
+    }
+
     private static String capitalize(String s) {
         if (s == null || s.isEmpty()) return s;
         return Character.toUpperCase(s.charAt(0)) + s.substring(1).toLowerCase();
     }
 
-    private void triggerModelRefresh() {
-        if (onModelRefresh != null) onModelRefresh.run();
+    /**
+     * Copies {@code src} into the person's folder, renaming it to
+     * {@code firstname_lastname_0001.ext} so that {@link #findImage} can find it
+     * on subsequent visits.
+     */
+    private static void copyImageToPersonFolder(File src, Person p) {
+        File dir = new File(p.getPath());
+        if (!dir.exists()) dir.mkdirs();
+        String ext  = src.getName().contains(".")
+                    ? src.getName().substring(src.getName().lastIndexOf('.'))
+                    : ".jpg";
+        String name = p.getFirstName().toLowerCase() + "_"
+                    + p.getLastName().toLowerCase() + "_0001" + ext;
+        try {
+            Files.copy(src.toPath(), new File(dir, name).toPath(),
+                       StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ex) {
+            System.err.println("Could not copy image to person folder: " + ex.getMessage());
+        }
     }
-
-    public Node getRoot() { return root; }
 }

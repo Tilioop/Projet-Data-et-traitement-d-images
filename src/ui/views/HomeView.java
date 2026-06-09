@@ -23,112 +23,42 @@ import javafx.stage.Window;
 
 public class HomeView {
 
-    private final VBox root;
-    private final ImageView imageView;
-    private final Label dropMainLabel;
-    private final Label dropSubLabel;
-    private final Button btnIdentifier;
+    // ── Constants ──────────────────────────────────────────────────
+
+    private static final int    ALGO_BADGE_WIDTH   = 240;
+    private static final int    UPLOAD_ICON_SIZE   = 56;
+    private static final int    PREVIEW_WIDTH      = 280;
+    private static final int    PREVIEW_HEIGHT     = 160;
+    private static final int    PREVIEW_ARC        = 12;
+    private static final int    DROP_CARD_WIDTH    = 560;
+    private static final int    DROP_CARD_HEIGHT   = 300;
+    private static final int    ROOT_SPACING       = 18;
+    private static final int    DROP_INNER_SPACING = 12;
+    private static final int    DROP_CARD_SPACING  = 16;
+    private static final int    HINTS_SPACING      = 16;
+
+    // ── Fields ─────────────────────────────────────────────────────
+
+    private final VBox      root;
+    private final Button    btnIdentifier;
+    private ImageView imageView;
+    private Label     dropMainLabel;
+    private Label     dropSubLabel;
     private File selectedFile;
 
+    // ── Constructor ────────────────────────────────────────────────
+
     public HomeView(Window owner, Consumer<File> onIdentifier) {
+        HBox algoBadge   = buildAlgoBadge();
+        HBox hintsRow    = buildHintsRow();
+        VBox dropCard    = buildDropCard(owner, hintsRow);
 
-        // ── Badge "Analyse par Eigenfaces – PCA" (width fixe) ────────
-        Label badgeIcon = new Label("📊");
-        badgeIcon.setStyle("-fx-font-size: 11px;");
-
-        Label badgeText = new Label("Analyse par Eigenfaces");
-        badgeText.getStyleClass().add("badge-text");
-
-        Label pcaTag = new Label("PCA");
-        pcaTag.getStyleClass().add("badge-tag");
-
-        HBox algoBadge = new HBox(6, badgeIcon, badgeText, pcaTag);
-        algoBadge.setAlignment(Pos.CENTER);
-        algoBadge.getStyleClass().add("algo-badge");
-        algoBadge.setMaxWidth(240);   // ← largeur fixe : ne s'étire plus
-        algoBadge.setPrefWidth(240);
-
-        // ── Titre principal ──────────────────────────────────────────
         Label titleLabel = new Label("Identifier un visage");
         titleLabel.getStyleClass().add("home-title");
 
         Label subLabel = new Label("Déposez une photo pour la comparer aux visages de la base de référence");
         subLabel.getStyleClass().add("home-sub");
 
-        // ── Icône upload (bouton rond turquoise) ─────────────────────
-        Label uploadArrow = new Label("↑");
-        uploadArrow.getStyleClass().add("upload-arrow");
-
-        StackPane uploadIconBtn = new StackPane(uploadArrow);
-        uploadIconBtn.getStyleClass().add("upload-icon-btn");
-        uploadIconBtn.setPrefSize(56, 56);
-        uploadIconBtn.setMaxSize(56, 56);
-
-        // ── Texte drag & drop ────────────────────────────────────────
-        dropMainLabel = new Label("Glissez-déposez votre image ici");
-        dropMainLabel.getStyleClass().add("drop-main-label");
-
-        dropSubLabel = new Label("ou cliquez pour parcourir vos fichiers");
-        dropSubLabel.getStyleClass().add("drop-sub-label");
-
-        // ── Preview image ────────────────────────────────────────────
-        imageView = new ImageView();
-        imageView.setFitWidth(280);
-        imageView.setFitHeight(160);
-        imageView.setPreserveRatio(true);
-        imageView.setVisible(false);
-        Rectangle clip = new Rectangle(280, 160);
-        clip.setArcWidth(12);
-        clip.setArcHeight(12);
-        imageView.setClip(clip);
-
-        // ── Bouton "Sélectionner un fichier" ────────────────────────
-        Button btnParcourir = new Button("Sélectionner un fichier");
-        btnParcourir.getStyleClass().add("btn-select");
-        btnParcourir.setOnAction(e -> {
-            File f = openFileChooser(owner);
-            if (f != null) loadFile(f);
-        });
-
-        // ── Contraintes (bas de carte) ───────────────────────────────
-        Label hintFormat = new Label("🖼  PNG, JPG · max 5 Mo");
-        hintFormat.getStyleClass().add("drop-hint");
-
-        Label hintFace = new Label("Visage de face, bien éclairé");
-        hintFace.getStyleClass().add("drop-hint");
-
-        Region hintSpacer = new Region();
-        HBox.setHgrow(hintSpacer, Priority.ALWAYS);
-
-        HBox hintsRow = new HBox(16, hintFormat, hintSpacer, hintFace);
-        hintsRow.setAlignment(Pos.CENTER);
-
-        // ── Contenu interne de la drop zone ─────────────────────────
-        VBox dropInner = new VBox(12, uploadIconBtn, dropMainLabel,
-                                      dropSubLabel, imageView, btnParcourir);
-        dropInner.setAlignment(Pos.CENTER);
-
-        VBox dropCard = new VBox(16, dropInner, hintsRow);
-        dropCard.setAlignment(Pos.CENTER);
-        dropCard.setPadding(new Insets(36, 40, 20, 40));
-        dropCard.getStyleClass().add("drop-card");
-        dropCard.setPrefWidth(560);
-        dropCard.setMaxWidth(560);
-        dropCard.setPrefHeight(300);
-
-        // ── Drag & drop handlers ─────────────────────────────────────
-        dropCard.setOnDragOver(e -> {
-            if (e.getDragboard().hasFiles()) e.acceptTransferModes(TransferMode.COPY);
-            e.consume();
-        });
-        dropCard.setOnDragDropped(e -> {
-            Dragboard db = e.getDragboard();
-            if (db.hasFiles()) loadFile(db.getFiles().get(0));
-            e.setDropCompleted(db.hasFiles());
-            e.consume();
-        });
-
-        // ── Bouton Identifier (visible après sélection) ──────────────
         btnIdentifier = new Button("Identifier ce visage  →");
         btnIdentifier.getStyleClass().add("btn-identifier");
         btnIdentifier.setDisable(true);
@@ -136,13 +66,106 @@ public class HomeView {
         btnIdentifier.setManaged(false);
         btnIdentifier.setOnAction(e -> onIdentifier.accept(selectedFile));
 
-        // ── Assemblage final (sans section exemples) ─────────────────
-        root = new VBox(18, algoBadge, titleLabel, subLabel,
-                            dropCard, btnIdentifier);
+        root = new VBox(ROOT_SPACING, algoBadge, titleLabel, subLabel, dropCard, btnIdentifier);
         root.setAlignment(Pos.CENTER);
         root.setPadding(new Insets(30, 40, 30, 40));
         root.getStyleClass().add("home-view");
     }
+
+    // ── Public API ─────────────────────────────────────────────────
+
+    public Node getRoot() { return root; }
+
+    // ── Private — builders ─────────────────────────────────────────
+
+    private static HBox buildAlgoBadge() {
+        Label icon = new Label("📊");
+        icon.setStyle("-fx-font-size: 11px;");
+
+        Label text = new Label("Analyse par Eigenfaces");
+        text.getStyleClass().add("badge-text");
+
+        Label tag = new Label("PCA");
+        tag.getStyleClass().add("badge-tag");
+
+        HBox badge = new HBox(6, icon, text, tag);
+        badge.setAlignment(Pos.CENTER);
+        badge.getStyleClass().add("algo-badge");
+        badge.setMaxWidth(ALGO_BADGE_WIDTH);
+        badge.setPrefWidth(ALGO_BADGE_WIDTH);
+        return badge;
+    }
+
+    private static HBox buildHintsRow() {
+        Label hintFormat = new Label("🖼  PNG, JPG · max 5 Mo");
+        hintFormat.getStyleClass().add("drop-hint");
+
+        Label hintFace = new Label("Visage de face, bien éclairé");
+        hintFace.getStyleClass().add("drop-hint");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox row = new HBox(HINTS_SPACING, hintFormat, spacer, hintFace);
+        row.setAlignment(Pos.CENTER);
+        return row;
+    }
+
+    private VBox buildDropCard(Window owner, HBox hintsRow) {
+        Label uploadArrow = new Label("↑");
+        uploadArrow.getStyleClass().add("upload-arrow");
+
+        StackPane uploadIcon = new StackPane(uploadArrow);
+        uploadIcon.getStyleClass().add("upload-icon-btn");
+        uploadIcon.setPrefSize(UPLOAD_ICON_SIZE, UPLOAD_ICON_SIZE);
+        uploadIcon.setMaxSize(UPLOAD_ICON_SIZE, UPLOAD_ICON_SIZE);
+
+        dropMainLabel = new Label("Glissez-déposez votre image ici");
+        dropMainLabel.getStyleClass().add("drop-main-label");
+
+        dropSubLabel = new Label("ou cliquez pour parcourir vos fichiers");
+        dropSubLabel.getStyleClass().add("drop-sub-label");
+
+        imageView = new ImageView();
+        imageView.setFitWidth(PREVIEW_WIDTH);
+        imageView.setFitHeight(PREVIEW_HEIGHT);
+        imageView.setPreserveRatio(true);
+        imageView.setVisible(false);
+        Rectangle clip = new Rectangle(PREVIEW_WIDTH, PREVIEW_HEIGHT);
+        clip.setArcWidth(PREVIEW_ARC);
+        clip.setArcHeight(PREVIEW_ARC);
+        imageView.setClip(clip);
+
+        Button btnParcourir = new Button("Sélectionner un fichier");
+        btnParcourir.getStyleClass().add("btn-select");
+        btnParcourir.setOnAction(e -> { File f = openFileChooser(owner); if (f != null) loadFile(f); });
+
+        VBox dropInner = new VBox(DROP_INNER_SPACING, uploadIcon, dropMainLabel, dropSubLabel, imageView, btnParcourir);
+        dropInner.setAlignment(Pos.CENTER);
+
+        VBox card = new VBox(DROP_CARD_SPACING, dropInner, hintsRow);
+        card.setAlignment(Pos.CENTER);
+        card.setPadding(new Insets(36, 40, 20, 40));
+        card.getStyleClass().add("drop-card");
+        card.setPrefWidth(DROP_CARD_WIDTH);
+        card.setMaxWidth(DROP_CARD_WIDTH);
+        card.setPrefHeight(DROP_CARD_HEIGHT);
+
+        card.setOnDragOver(e -> {
+            if (e.getDragboard().hasFiles()) e.acceptTransferModes(TransferMode.COPY);
+            e.consume();
+        });
+        card.setOnDragDropped(e -> {
+            Dragboard db = e.getDragboard();
+            if (db.hasFiles()) loadFile(db.getFiles().get(0));
+            e.setDropCompleted(db.hasFiles());
+            e.consume();
+        });
+
+        return card;
+    }
+
+    // ── Private — interaction ──────────────────────────────────────
 
     private void loadFile(File file) {
         selectedFile = file;
@@ -157,7 +180,7 @@ public class HomeView {
         btnIdentifier.setManaged(true);
     }
 
-    private File openFileChooser(Window owner) {
+    private static File openFileChooser(Window owner) {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Choisir une image");
         chooser.getExtensionFilters().add(
@@ -165,6 +188,4 @@ public class HomeView {
         );
         return chooser.showOpenDialog(owner);
     }
-
-    public Node getRoot() { return root; }
 }
