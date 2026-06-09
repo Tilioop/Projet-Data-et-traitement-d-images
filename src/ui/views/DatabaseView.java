@@ -43,47 +43,32 @@ public class DatabaseView {
     private static final String STYLE_SIDEBAR     = "-fx-background-color:white;-fx-border-color:#E2E8F0;"
                                                   + "-fx-border-width:0 1 0 0;";
     private static final String STYLE_SUBTITLE    = "-fx-font-size:12px;-fx-text-fill:#A0AEC0;";
-    private static final String STYLE_PCA_BADGE   = "-fx-background-color:#FFFFF0;-fx-border-color:#F6E05E;"
-                                                  + "-fx-border-width:1;-fx-border-radius:20;"
-                                                  + "-fx-background-radius:20;-fx-padding:3 12;"
-                                                  + "-fx-font-size:11px;-fx-text-fill:#744210;";
+    private static final String STYLE_BTN_VIEW    = "-fx-background-color:#4FD1C5;-fx-text-fill:white;"
+                                                  + "-fx-background-radius:5;-fx-font-size:11px;"
+                                                  + "-fx-padding:4 8;-fx-cursor:hand;";
     private static final String STYLE_HEADER_COL  = "-fx-font-size:11px;-fx-font-weight:bold;-fx-text-fill:#718096;";
     private static final String STYLE_HEADER_ROW  = "-fx-background-color:#EDF2F7;-fx-background-radius:6;";
     private static final String STYLE_THUMB_BLANK = "-fx-background-color:linear-gradient(to bottom,#718096,#4A5568);"
                                                   + "-fx-background-radius:6;";
-    private static final String STYLE_BTN_VIEW    = "-fx-background-color:#4FD1C5;-fx-text-fill:white;"
-                                                  + "-fx-background-radius:5;-fx-font-size:11px;"
-                                                  + "-fx-padding:4 8;-fx-cursor:hand;";
-    private static final String STYLE_BTN_DEL     = "-fx-background-color:#FC8181;-fx-text-fill:white;"
-                                                  + "-fx-background-radius:5;-fx-font-size:11px;"
-                                                  + "-fx-padding:4 8;-fx-cursor:hand;";
     private static final String STYLE_ROW_COL     = "-fx-text-fill:#718096;-fx-font-size:12px;";
-    private static final String STYLE_APPLY_BTN   = "-fx-background-color:#E53E3E;-fx-text-fill:white;"
-                                                  + "-fx-font-size:12px;-fx-font-weight:bold;"
-                                                  + "-fx-background-radius:7;-fx-border-color:#E53E3E;"
-                                                  + "-fx-border-width:1;-fx-border-radius:7;-fx-padding:7 10;"
-                                                  + "-fx-cursor:hand;-fx-alignment:CENTER-LEFT;";
-
-    private static final String[] TABLE_COLS   = {"NOM", "ID", "DATE", "FORMAT", "ACTIONS"};
-    private static final double[] TABLE_WIDTHS = {260, 120, 140, 100, 120};
+    private static final String[] TABLE_COLS   = {"NOM", "ID", "FORMAT", "ACTIONS"};
+    private static final double[] TABLE_WIDTHS = {260, 120, 100, 120};
 
     // ── Fields ─────────────────────────────────────────────────────
 
     private final HBox              root;
     private final DataSet           dataset;
     private final List<Person>      people;
+    private VBox              list;
     private final Label             countVisages;
     private final Label             subtitle;
     private final Consumer<Runnable> onModelRefresh;
-    private final List<Person>      selected       = new ArrayList<>();
-    private 	  VBox              list;
+    private final List<Person>              selected       = new ArrayList<>();
 
     // Deferred retrain state
     private boolean pendingRetrain = false;
     private boolean retraining     = false;
-    private Button  btnApply;
     private Button  btnSupprimer;
-    private VBox    sidebar;
 
     // ── Constructor ────────────────────────────────────────────────
 
@@ -100,7 +85,7 @@ public class DatabaseView {
         subtitle.setStyle(STYLE_SUBTITLE);
 
         btnSupprimer = buildSideBtn("Supprimer (0)", "white", "#718096", false);
-        sidebar = buildSidebar(owner, btnSupprimer);
+        VBox sidebar   = buildSidebar(owner, btnSupprimer);
         VBox mainPanel = buildMainPanel();
 
         root = new HBox(sidebar, mainPanel);
@@ -113,23 +98,24 @@ public class DatabaseView {
 
     public Node getRoot() { return root; }
 
+    /**
+     * Déclenche le retrain si des modifications sont en attente.
+     * Appelé par {@link ui.MainWindow} quand l'utilisateur quitte la vue.
+     */
+    public void autoSaveIfPending() {
+        if (pendingRetrain && !retraining) applyRetrain();
+    }
+
     // ── Private — layout builders ──────────────────────────────────
 
     private VBox buildSidebar(Window owner, Button btnSupprimer) {
         Label countVisagesLbl = new Label("Visages");
         countVisagesLbl.setStyle(STYLE_COUNTER_LBL);
 
-        Label countEigen = new Label("20");
-        countEigen.setStyle(STYLE_COUNTER_NUM);
-        Label countEigenLbl = new Label("Eigenfaces");
-        countEigenLbl.setStyle(STYLE_COUNTER_LBL);
-
         VBox countBox1 = new VBox(0, countVisages, countVisagesLbl);
         countBox1.setAlignment(Pos.CENTER);
-        VBox countBox2 = new VBox(0, countEigen, countEigenLbl);
-        countBox2.setAlignment(Pos.CENTER);
 
-        HBox counters = new HBox(COUNTER_SPACING, countBox1, countBox2);
+        HBox counters = new HBox(COUNTER_SPACING, countBox1);
         counters.setAlignment(Pos.CENTER);
         counters.setPadding(new Insets(10, 0, 10, 0));
 
@@ -142,19 +128,12 @@ public class DatabaseView {
         Button btnExporter = buildSideBtn("Exporter la base",      "white",   "#4A5568", false);
         Button btnImporter = buildSideBtn("Importer des visages",  "white",   "#4A5568", false);
 
-        btnApply = new Button("⚠ Appliquer les modifications");
-        btnApply.setMaxWidth(Double.MAX_VALUE);
-        btnApply.setStyle(STYLE_APPLY_BTN);
-        btnApply.setVisible(false);
-        btnApply.setManaged(false);
-        btnApply.setOnAction(e -> applyRetrain());
-
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
         VBox bar = new VBox(SIDEBAR_SPACING, counters, new Separator(), searchField,
                 new Separator(), btnAjouter, btnSupprimer, new Separator(),
-                btnExporter, btnImporter, spacer, btnApply);
+                btnExporter, btnImporter, spacer);
         bar.setPadding(new Insets(16, 14, 16, 14));
         bar.setPrefWidth(SIDEBAR_WIDTH);
         bar.setMinWidth(SIDEBAR_WIDTH);
@@ -185,13 +164,7 @@ public class DatabaseView {
         Label title = new Label("Base de Référence");
         title.getStyleClass().add("db-title");
 
-        Label pcaBadge = new Label("PCA · k=20 composantes");
-        pcaBadge.setStyle(STYLE_PCA_BADGE);
-
-        Region hSpacer = new Region();
-        HBox.setHgrow(hSpacer, Priority.ALWAYS);
-
-        HBox titleRow = new HBox(8, new VBox(2, title, subtitle), hSpacer, pcaBadge);
+        HBox titleRow = new HBox(8, new VBox(2, title, subtitle));
         titleRow.setAlignment(Pos.CENTER_LEFT);
 
         list = new VBox(6);
@@ -243,10 +216,6 @@ public class DatabaseView {
         id.getStyleClass().add("db-id");
         id.setMinWidth(120);
 
-        Label date = new Label("—");
-        date.setStyle(STYLE_ROW_COL);
-        date.setMinWidth(140);
-
         Label format = new Label("150×150");
         format.setStyle(STYLE_ROW_COL);
         format.setMinWidth(100);
@@ -255,18 +224,11 @@ public class DatabaseView {
         btnView.setStyle(STYLE_BTN_VIEW);
         btnView.setOnAction(e -> showPersonDialog(p));
 
-        Button btnDel = new Button("Suppr.");
-        btnDel.setStyle(STYLE_BTN_DEL);
-        btnDel.setOnAction(e -> confirmDeleteOne(p));
-
-        HBox actions = new HBox(6, btnView, btnDel);
-        actions.setAlignment(Pos.CENTER_LEFT);
-
         HBox nameBox = new HBox(8, cb, thumb, name);
         nameBox.setAlignment(Pos.CENTER_LEFT);
         nameBox.setMinWidth(260);
 
-        HBox row = new HBox(0, nameBox, id, date, format, actions);
+        HBox row = new HBox(0, nameBox, id, format, btnView);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(8, 14, 8, 14));
         row.getStyleClass().add("db-row");
@@ -312,42 +274,13 @@ public class DatabaseView {
      */
     private void markPendingRetrain() {
         pendingRetrain = true;
-        btnApply.setVisible(true);
-        btnApply.setManaged(true);
     }
 
-    /**
-     * Lance le retrain en background. Affiche un spinner inline dans la sidebar
-     * et désactive les boutons pendant le calcul.
-     */
     private void applyRetrain() {
         if (retraining || !pendingRetrain || onModelRefresh == null) return;
-
-        retraining = true;
+        retraining     = true;
         pendingRetrain = false;
-        btnApply.setVisible(false);
-        btnApply.setManaged(false);
-
-        ProgressIndicator spinner = new ProgressIndicator();
-        spinner.setPrefSize(28, 28);
-        Label lbl = new Label("Entraînement…");
-        lbl.setStyle("-fx-font-size:11px;-fx-text-fill:#718096;");
-        HBox spinnerBox = new HBox(8, spinner, lbl);
-        spinnerBox.setAlignment(Pos.CENTER_LEFT);
-        spinnerBox.setPadding(new Insets(4, 0, 4, 0));
-
-        setSidebarDisabled(true);
-        sidebar.getChildren().add(spinnerBox);
-
-        onModelRefresh.accept(() -> {
-            sidebar.getChildren().remove(spinnerBox);
-            setSidebarDisabled(false);
-            retraining = false;
-        });
-    }
-
-    private void setSidebarDisabled(boolean disabled) {
-        sidebar.getChildren().forEach(n -> n.setDisable(disabled));
+        onModelRefresh.accept(() -> retraining = false);
     }
 
     // ── Private — actions ──────────────────────────────────────────
@@ -360,6 +293,7 @@ public class DatabaseView {
                 ButtonType.YES, ButtonType.CANCEL);
             confirm.setHeaderText("Confirmation");
             confirm.showAndWait().filter(b -> b == ButtonType.YES).ifPresent(b -> {
+                selected.forEach(p -> dataset.getImages().removeIf(img -> img.getId() == p.getId()));
                 people.removeAll(selected);
                 selected.clear();
                 refreshList();
@@ -481,20 +415,6 @@ public class DatabaseView {
         }
         alert.setContentText("Dossier : " + p.getPath());
         alert.showAndWait();
-    }
-
-    private void confirmDeleteOne(Person p) {
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-            "Supprimer " + p.getFirstName() + " " + p.getLastName() + " ?",
-            ButtonType.YES, ButtonType.CANCEL);
-        confirm.setHeaderText("Confirmation");
-        confirm.showAndWait().filter(b -> b == ButtonType.YES).ifPresent(b -> {
-            people.remove(p);
-            selected.remove(p);
-            refreshList();
-            updateCounters();
-            markPendingRetrain();
-        });
     }
 
     // ── Private — list management ──────────────────────────────────

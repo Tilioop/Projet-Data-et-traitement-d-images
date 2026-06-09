@@ -23,6 +23,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class MainWindow {
 
@@ -46,7 +47,8 @@ public class MainWindow {
 
     private DataSet        dataset;
     private FaceRecognizer recognizer;
-    private boolean        modelReady = false;
+    private boolean        modelReady   = false;
+    private DatabaseView   databaseView = null;
 
     // ── Constructor ────────────────────────────────────────────────
 
@@ -78,6 +80,7 @@ public class MainWindow {
     // ── Navigation ─────────────────────────────────────────────────
 
     private void showHomeView() {
+        if (databaseView != null) databaseView.autoSaveIfPending();
         navBar.setActiveComparer();
         root.setCenter(new HomeView(stage, this::onImageSelected).getRoot());
     }
@@ -88,7 +91,8 @@ public class MainWindow {
             showLoadingView("Modèle en cours de chargement…");
             return;
         }
-        root.setCenter(new DatabaseView(dataset, stage, this::retrainModelAsync).getRoot());
+        databaseView = new DatabaseView(dataset, stage, this::retrainModelAsync);
+        root.setCenter(databaseView.getRoot());
     }
 
     private void showLoadingView(String message) {
