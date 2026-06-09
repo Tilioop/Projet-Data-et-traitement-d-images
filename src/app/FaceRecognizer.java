@@ -11,8 +11,9 @@ import tools.MathsTools.EigenFacesResult;
 /**
  * PCA-based face recognition engine with automatic robust thresholds.
  *
- * <p>After {@link #train()}, three thresholds are computed automatically on the
- * training set itself (no manual tuning required):
+ * <p>After {@link #train(DataSet)}, three thresholds are computed on a held-out
+ * <em>validation</em> set (not the training data), giving honest out-of-sample
+ * estimates:
  * <ol>
  *   <li><b>Θr</b> — 95th-percentile reconstruction error.</li>
  *   <li><b>T²α</b> — Hotelling T² threshold at 95 % confidence (Fisher quantile).</li>
@@ -32,7 +33,7 @@ public class FaceRecognizer {
     // ── Constants ──────────────────────────────────────────────────
 
     private static final int    RESIZE_TARGET        = 64;
-    private static final double DEFAULT_SENSITIVITY  = 2.0;
+    private static final double DEFAULT_SENSITIVITY  = 1.0;
     private static final double DEFAULT_VARIANCE     = 0.95;
     private static final double THRESHOLD_PERCENTILE = 95.0;
     private static final double EIGENVALUE_FLOOR     = 1e-10;
@@ -49,19 +50,15 @@ public class FaceRecognizer {
     private double[][] trainingCentered;
     private Person[]   trainingLabels;
 
-    /** Θr  — reconstruction error threshold (95th percentile). */
+    /** Θr  — reconstruction error threshold (95th percentile on val set). */
     private double thetaR;
     /** T²α — Hotelling T² threshold at 95 % confidence. */
     private double t2Alpha;
-    /** Θd  — distance threshold (95th percentile of training min-distances). */
+    /** Θd  — distance threshold (95th percentile on val set). */
     private double thetaD;
 
     // ── Inner classes ──────────────────────────────────────────────
 
-    /**
-     * A single recognition result pairing a candidate {@link Person} with a
-     * similarity score and the raw eigenface-space distance.
-     */
     public static class Match implements Comparable<Match> {
 
         public final Person person;
@@ -84,19 +81,13 @@ public class FaceRecognizer {
         }
     }
 
-    /**
-     * Full evaluation result for a query image, including diagnostics.
-     */
     public static class RobustResult {
 
-        /** Whether the face passed all three tests and was matched to a known person. */
         public final boolean     recognized;
-        /** Whether the face passed the T² and reconstruction tests (in-distribution). */
         public final boolean     inDistribution;
         public final double      t2;
         public final double      reconError;
         public final double      dmin;
-        /** Top-3 matches; empty if not in-distribution. */
         public final List<Match> matches;
 
         RobustResult(boolean recognized, boolean inDistribution,
@@ -116,17 +107,12 @@ public class FaceRecognizer {
         this(dataset, DEFAULT_SENSITIVITY, DEFAULT_VARIANCE);
     }
 
-    /**
-     * @param sensitivity   threshold multiplier — 1.0 = strict, 2.0 = recommended, 3.0+ = permissive
-     * @param varianceRatio fraction of variance to retain for K selection, e.g. 0.95
-     */
     public FaceRecognizer(DataSet dataset, double sensitivity, double varianceRatio) {
         this.dataset       = dataset;
         this.sensitivity   = sensitivity;
         this.varianceRatio = varianceRatio;
     }
 
-    /** Overload with default variance ratio ({@value #DEFAULT_VARIANCE}). */
     public FaceRecognizer(DataSet dataset, double sensitivity) {
         this(dataset, sensitivity, DEFAULT_VARIANCE);
     }
@@ -138,9 +124,23 @@ public class FaceRecognizer {
     // ── Training ───────────────────────────────────────────────────
 
     /**
-     * Trains the PCA model on the current dataset and computes automatic thresholds.
+     * Trains the PCA model on {@code dataset} and calibrates thresholds on
+     * the same data (fallback — less accurate).
+     *
+     * <p>Prefer {@link #train(DataSet)} when a separate validation set is available.
      */
     public void train() {
+        train(null);
+    }
+
+    /**
+     * Trains the PCA model on {@code dataset} and calibrates thresholds on
+     * {@code valSet} (honest out-of-sample thresholds).
+     *
+     * @param valSet validation set used only for threshold calibration;
+     *               pass {@code null} to fall back to training data (less accurate)
+     */
+    public void train(DataSet valSet) {
         List<Image>  images = dataset.getImages();
         List<Person> people = dataset.getPeople();
         int n = images.size();
@@ -171,7 +171,12 @@ public class FaceRecognizer {
                 .filter(p -> p.getId() == pid).findFirst().orElse(people.get(0));
         }
 
-        computeThresholds(n, efr.eigenFaces, efr.eigenValues);
+        // Calibrate thresholds on valSet if provided, otherwise fall back to train
+        if (valSet != null && !valSet.getImages().isEmpty()) {
+            computeThresholdsOnSet(valSet, efr.eigenFaces, efr.eigenValues, n);
+        } else {
+            computeThresholds(n, efr.eigenFaces, efr.eigenValues);
+        }
 
         System.out.printf("Training complete: %d images, K=%d eigenfaces.%n", n, efr.eigenFaces.length);
         System.out.printf("  Θr=%.2f  T²α=%.4f  Θd=%.2f%n", thetaR, t2Alpha, thetaD);
@@ -179,34 +184,21 @@ public class FaceRecognizer {
 
     // ── Public recognition API ─────────────────────────────────────
 
-    /**
-     * Returns {@code true} if the face passes all three robust tests.
-     *
-     * @param img query image
-     * @return {@code true} if the face is recognised
-     */
     public boolean isRecognized(Image img) {
         return evaluate(img).recognized;
     }
 
-    /**
-     * Runs the full 3-stage pipeline and returns detailed diagnostics.
-     *
-     * @param img query image
-     * @return {@link RobustResult} with scores, distances and top-3 matches
-     * @throws IllegalStateException if {@link #train()} has not been called
-     */
     public RobustResult evaluate(Image img) {
         if (trainingProjections == null)
             throw new IllegalStateException("Call train() first.");
 
-        double[]   mean       = dataset.getMeanFace();
-        double[][] eigenFaces = dataset.getEigenFaces();
+        double[]   mean        = dataset.getMeanFace();
+        double[][] eigenFaces  = dataset.getEigenFaces();
         double[]   eigenValues = dataset.getEigenValues();
 
-        Image    resized    = ImageTools.resize(img, RESIZE_TARGET);
-        double[] vector     = ImageTools.vectorize(ImageTools.convertGray(resized));
-        double[] centered   = new double[vector.length];
+        Image    resized  = ImageTools.resize(img, RESIZE_TARGET);
+        double[] vector   = ImageTools.vectorize(ImageTools.convertGray(resized));
+        double[] centered = new double[vector.length];
         for (int i = 0; i < vector.length; i++) centered[i] = vector[i] - mean[i];
 
         double[] projection = MathsTools.project(centered, eigenFaces);
@@ -221,9 +213,9 @@ public class FaceRecognizer {
             return new RobustResult(false, false, t2, reconErr, Double.MAX_VALUE, List.of());
         }
 
-        int      n       = trainingProjections.length;
-        double   minDist = Double.MAX_VALUE;
-        double   maxDist = 0.0;
+        int      n         = trainingProjections.length;
+        double   minDist   = Double.MAX_VALUE;
+        double   maxDist   = 0.0;
         double[] distances = new double[n];
         for (int i = 0; i < n; i++) {
             distances[i] = MathsTools.calculateDistance(projection, trainingProjections[i]);
@@ -249,15 +241,10 @@ public class FaceRecognizer {
             if (!seen.contains(id)) { deduped.add(m); seen.add(id); }
             if (deduped.size() == 3) break;
         }
-
+        
         return new RobustResult(recognized, true, t2, reconErr, minDist, deduped);
     }
 
-    /**
-     * Returns the top-N matches for a query image without the robust gating logic.
-     *
-     * @deprecated Prefer {@link #evaluate(Image)} for robust results.
-     */
     @Deprecated
     public List<Match> getTopMatches(Image img, int topN) {
         if (trainingProjections == null)
@@ -273,9 +260,9 @@ public class FaceRecognizer {
 
         double[] projection = MathsTools.project(centered, eigenFaces);
 
-        int      n        = trainingProjections.length;
-        double   minDist  = Double.MAX_VALUE;
-        double   maxDist  = 0.0;
+        int      n         = trainingProjections.length;
+        double   minDist   = Double.MAX_VALUE;
+        double   maxDist   = 0.0;
         double[] distances = new double[n];
         for (int i = 0; i < n; i++) {
             distances[i] = MathsTools.calculateDistance(projection, trainingProjections[i]);
@@ -300,12 +287,6 @@ public class FaceRecognizer {
         return deduped;
     }
 
-    /**
-     * Returns the best-matching person, or {@code null} if the face is not recognised.
-     *
-     * @param img query image
-     * @return identified {@link Person} or {@code null}
-     */
     public Person identifyPerson(Image img) {
         RobustResult r = evaluate(img);
         if (!r.recognized || r.matches.isEmpty()) return null;
@@ -314,6 +295,49 @@ public class FaceRecognizer {
 
     // ── Private — threshold computation ───────────────────────────
 
+    /**
+     * Calibrates thresholds using a held-out validation set.
+     * Projects each val image into eigenspace and measures reconstruction error,
+     * T², and min distance to training projections.
+     */
+    private void computeThresholdsOnSet(DataSet valSet, double[][] eigenFaces,
+                                        double[] eigenValues, int nTrain) {
+        double[] mean      = dataset.getMeanFace();
+        int      K         = eigenFaces.length;
+        List<Image> valImgs = valSet.getImages();
+        int         m       = valImgs.size();
+
+        double[] reconErrors = new double[m];
+        double[] t2Values    = new double[m];
+        double[] minDists    = new double[m];
+
+        for (int i = 0; i < m; i++) {
+            Image    resized  = ImageTools.resize(valImgs.get(i), RESIZE_TARGET);
+            double[] vector   = ImageTools.vectorize(ImageTools.convertGray(resized));
+            double[] centered = new double[vector.length];
+            for (int j = 0; j < vector.length; j++) centered[j] = vector[j] - mean[j];
+
+            double[] proj = MathsTools.project(centered, eigenFaces);
+            reconErrors[i] = reconstructionError(centered, proj, eigenFaces);
+            t2Values[i]    = hotellingT2(proj, eigenValues);
+
+            double minD = Double.MAX_VALUE;
+            for (double[] tp : trainingProjections) {
+                double d = MathsTools.calculateDistance(proj, tp);
+                if (d < minD) minD = d;
+            }
+            minDists[i] = minD;
+        }
+
+        thetaR  = percentile(reconErrors, THRESHOLD_PERCENTILE) * sensitivity;
+        thetaD  = percentile(minDists,    THRESHOLD_PERCENTILE) * sensitivity;
+
+        // T²α is a parametric bound — still derived from training dimensions
+        double fQuantile = fisherQuantile95(K, nTrain - K);
+        t2Alpha = ((double) K * (nTrain - 1)) / (nTrain - K) * fQuantile * sensitivity;
+    }
+
+    /** Fallback: calibrate thresholds on training data (less accurate). */
     private void computeThresholds(int n, double[][] eigenFaces, double[] eigenValues) {
         int K = eigenFaces.length;
 
@@ -340,9 +364,6 @@ public class FaceRecognizer {
 
     // ── Private — statistical helpers ─────────────────────────────
 
-    /**
-     * L2 reconstruction error ‖centered − Σ β_i · ε_i‖₂.
-     */
     private double reconstructionError(double[] centered, double[] projection, double[][] eigenFaces) {
         int N2 = centered.length;
         int K  = eigenFaces.length;
@@ -358,9 +379,6 @@ public class FaceRecognizer {
         return Math.sqrt(err);
     }
 
-    /**
-     * Hotelling T² statistic for a query projection given eigenvalues λ_i.
-     */
     private double hotellingT2(double[] projection, double[] eigenValues) {
         double t2 = 0.0;
         for (int i = 0; i < projection.length; i++) {
@@ -371,10 +389,6 @@ public class FaceRecognizer {
         return t2;
     }
 
-    /**
-     * Approximation of the F(d1, d2) 95th-percentile quantile via
-     * Wilson-Hilferty chi² correction.
-     */
     private static double fisherQuantile95(int d1, int d2) {
         if (d2 <= 0) return 3.0;
         if (d1 <= 1) return 161.0 / d2 + 1.0;
@@ -383,17 +397,11 @@ public class FaceRecognizer {
         return (chi2 / d1) * correction;
     }
 
-    /**
-     * Chi² 95th-percentile via Wilson-Hilferty approximation.
-     */
     private static double chi2Quantile95(int k) {
         double h = 1.0 - 2.0 / (9.0 * k) + Z_095 * Math.sqrt(2.0 / (9.0 * k));
         return k * h * h * h;
     }
 
-    /**
-     * p-th percentile of a double array using linear interpolation.
-     */
     private static double percentile(double[] data, double p) {
         double[] sorted = Arrays.copyOf(data, data.length);
         Arrays.sort(sorted);
