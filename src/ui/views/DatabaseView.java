@@ -84,7 +84,7 @@ public class DatabaseView {
         subtitle = new Label(people.size() + " visages enregistrés");
         subtitle.setStyle(STYLE_SUBTITLE);
 
-        btnSupprimer = buildSideBtn("Supprimer (0)", "white", "#718096", false);
+        btnSupprimer = buildSideBtn("Supprimer (0)", "#DC143C", "white", true);
         VBox sidebar   = buildSidebar(owner, btnSupprimer);
         VBox mainPanel = buildMainPanel();
 
