@@ -23,17 +23,16 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.List;
-import java.util.function.Consumer;
 
 public class MainWindow {
 
     // ── Constants ──────────────────────────────────────────────────
 
-    private static final String DATASET_PATH     = "DataSets/Training";
+    private static final String DATASET_PATH     = "DataSets/original";
     private static final double SENSITIVITY       = 2.0;
     private static final double VARIANCE_RATIO    = 0.95;
-    private static final double TRAIN_RATIO       = 0.70;
-    private static final double VAL_RATIO         = 0.15;
+    private static final double TRAIN_RATIO       = 0.80;
+    private static final double VAL_RATIO         = 0.19;
     private static final long   SPLIT_SEED        = 42L;
     private static final int    WINDOW_WIDTH      = 900;
     private static final int    WINDOW_HEIGHT     = 600;
