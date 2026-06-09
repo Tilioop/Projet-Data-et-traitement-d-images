@@ -29,7 +29,7 @@ public class MainWindow {
 
     // ── Constants ──────────────────────────────────────────────────
 
-    private static final String DATASET_PATH     = "DataSets/Training";
+    private static final String DATASET_PATH     = "DataSets/original";
     private static final double SENSITIVITY       = 2.0;
     private static final double VARIANCE_RATIO    = 0.95;
     private static final double TRAIN_RATIO       = 0.70;
