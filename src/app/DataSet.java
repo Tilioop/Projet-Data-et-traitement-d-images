@@ -1,5 +1,7 @@
 package app;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -207,6 +209,60 @@ public class DataSet {
         return p;
     }
 
+    /** Private constructor used by {@link #splitStratified}. */
+    private DataSet(List<Person> people, List<Image> images) {
+        this.people = new ArrayList<>(people);
+        this.images = new ArrayList<>(images);
+    }
+
+    // ── Public API — 3-way split ───────────────────────────────────
+
+    /**
+     * Splits this dataset into [train, val, test] with a stratified per-person
+     * image split (every person appears in all three sets).
+     *
+     * @param trainRatio fraction for training (e.g. 0.70)
+     * @param valRatio   fraction for validation (e.g. 0.15)
+     * @param seed       random seed for reproducibility
+     * @return array [0]=train, [1]=val, [2]=test
+     */
+    public DataSet[] splitStratified(double trainRatio, double valRatio, long seed) {
+        if (trainRatio + valRatio >= 1.0)
+            throw new IllegalArgumentException("trainRatio + valRatio must be < 1.0");
+
+        List<Image> trainImages = new ArrayList<>();
+        List<Image> valImages   = new ArrayList<>();
+        List<Image> testImages  = new ArrayList<>();
+        Random rng = new Random(seed);
+
+        for (Person p : people) {
+            int pid = p.getId();
+            List<Image> personImages = new ArrayList<>();
+            for (Image img : images)
+                if (img.getId() == pid) personImages.add(img);
+
+            Collections.shuffle(personImages, rng);
+
+            int n      = personImages.size();
+            int nTrain = Math.max(1, (int) Math.round(n * trainRatio));
+            int nVal   = Math.max(1, (int) Math.round(n * valRatio));
+            if (nTrain + nVal >= n) nVal = Math.max(0, n - nTrain - 1);
+
+            trainImages.addAll(personImages.subList(0,             nTrain));
+            valImages  .addAll(personImages.subList(nTrain,        nTrain + nVal));
+            testImages .addAll(personImages.subList(nTrain + nVal, n));
+        }
+
+        System.out.printf("Split: train=%d  val=%d  test=%d%n",
+                trainImages.size(), valImages.size(), testImages.size());
+
+        return new DataSet[]{
+            new DataSet(people, trainImages),
+            new DataSet(people, valImages),
+            new DataSet(people, testImages)
+        };
+    }
+
     @Override
     public String toString() {
         return "DataSet{people=" + people.size() + ", images=" + images.size() + "}";
@@ -263,18 +319,26 @@ public class DataSet {
      * @return parsed {@link Image}, or {@code null} on failure
      * @throws IOException if the file cannot be opened
      */
+    private static final int LOAD_SIZE = 64;
+
     private static Image readImageFile(File f, int personId) throws IOException {
         BufferedImage bImg = ImageIO.read(f);
         if (bImg == null) {
             System.err.println("Unreadable image, skipped: " + f.getName());
             return null;
         }
-        int w = bImg.getWidth();
-        int h = bImg.getHeight();
-        double[][] pixels = new double[h][w];
-        for (int row = 0; row < h; row++)
-            for (int col = 0; col < w; col++)
-                pixels[row][col] = bImg.getRGB(col, row);
-        return new Image(personId, w, h, pixels);
+        // Resize to 64×64 grayscale immediately — avoids storing full-resolution
+        // color pixels in memory (FaceRecognizer would do this anyway at train time).
+        BufferedImage small = new BufferedImage(LOAD_SIZE, LOAD_SIZE, BufferedImage.TYPE_BYTE_GRAY);
+        Graphics2D g = small.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(bImg, 0, 0, LOAD_SIZE, LOAD_SIZE, null);
+        g.dispose();
+
+        double[][] pixels = new double[LOAD_SIZE][LOAD_SIZE];
+        for (int row = 0; row < LOAD_SIZE; row++)
+            for (int col = 0; col < LOAD_SIZE; col++)
+                pixels[row][col] = small.getRaster().getSample(col, row, 0);
+        return new Image(personId, LOAD_SIZE, LOAD_SIZE, pixels);
     }
 }

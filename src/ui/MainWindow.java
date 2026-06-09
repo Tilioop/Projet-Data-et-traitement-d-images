@@ -29,9 +29,12 @@ public class MainWindow {
 
     // ── Constants ──────────────────────────────────────────────────
 
-    private static final String DATASET_PATH     = "DataSets/original";
+    private static final String DATASET_PATH     = "DataSets/Training";
     private static final double SENSITIVITY       = 2.0;
     private static final double VARIANCE_RATIO    = 0.95;
+    private static final double TRAIN_RATIO       = 0.70;
+    private static final double VAL_RATIO         = 0.15;
+    private static final long   SPLIT_SEED        = 42L;
     private static final int    WINDOW_WIDTH      = 900;
     private static final int    WINDOW_HEIGHT     = 600;
     private static final int    WINDOW_MIN_WIDTH  = 1000;
@@ -126,12 +129,19 @@ public class MainWindow {
             @Override
             protected FaceRecognizer.RobustResult call() throws Exception {
                 BufferedImage bImg = ImageIO.read(file);
-                int w = bImg.getWidth(), h = bImg.getHeight();
-                double[][] pixels = new double[h][w];
-                for (int row = 0; row < h; row++)
-                    for (int col = 0; col < w; col++)
-                        pixels[row][col] = bImg.getRGB(col, row);
-                return recognizer.evaluate(new Image(0, w, h, pixels));
+                // Must match DataSet.readImageFile: resize to 64×64 grayscale
+                int size = 64;
+                BufferedImage small = new BufferedImage(size, size, BufferedImage.TYPE_BYTE_GRAY);
+                java.awt.Graphics2D g = small.createGraphics();
+                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                                   java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.drawImage(bImg, 0, 0, size, size, null);
+                g.dispose();
+                double[][] pixels = new double[size][size];
+                for (int row = 0; row < size; row++)
+                    for (int col = 0; col < size; col++)
+                        pixels[row][col] = small.getRaster().getSample(col, row, 0);
+                return recognizer.evaluate(new Image(0, size, size, pixels));
             }
         };
 
@@ -155,9 +165,15 @@ public class MainWindow {
         Task<Void> task = new Task<>() {
             @Override
             protected Void call() throws Exception {
-                dataset    = new DataSet(DATASET_PATH);
+                DataSet full = new DataSet(DATASET_PATH);
+                // 3-way stratified split: 70% train / 15% val / 15% test
+                DataSet[] splits = full.splitStratified(TRAIN_RATIO, VAL_RATIO, SPLIT_SEED);
+                dataset    = splits[0]; // train
+                DataSet val = splits[1];
+                // test set (splits[2]) reserved for evaluation — not used at runtime
+
                 recognizer = new FaceRecognizer(dataset, SENSITIVITY, VARIANCE_RATIO);
-                recognizer.train();
+                recognizer.train(val);   // thresholds calibrated on val set
                 return null;
             }
         };
@@ -178,12 +194,6 @@ public class MainWindow {
         startDaemonThread(task, "ModelLoader");
     }
 
-    /**
-     * Lance un retrain en arrière-plan.
-     * Appelle {@code onDone} sur le FX thread une fois terminé (succès ou échec).
-     *
-     * @param onDone callback appelé quand le retrain est fini
-     */
     private void retrainModelAsync(Runnable onDone) {
         if (dataset == null || recognizer == null) {
             System.err.println("Impossible de recalculer : modèle non initialisé.");
@@ -196,6 +206,8 @@ public class MainWindow {
         Task<Void> task = new Task<>() {
             @Override
             protected Void call() {
+                // On retrain, no separate val set — fall back to training data
+                // (acceptable since retrain is triggered by DB edits, not initial setup)
                 recognizer.train();
                 return null;
             }
