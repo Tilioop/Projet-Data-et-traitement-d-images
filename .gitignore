@@ -2,7 +2,6 @@
 launch.json
 settings.json
 .metadata/
-CLAUDE.md
 RecoFacial.launch
 run.sh
 test_results.csv
