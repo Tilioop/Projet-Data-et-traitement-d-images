@@ -77,7 +77,7 @@ C'est un comportement connu de JavaFX sur Linux, sans impact sur le fonctionneme
 ## Préparation du jeu de données
 
 - `DataSets/rename.py` : script Python pour renommer/normaliser les fichiers d'images.
-- `DataSets/original/*.sh` : scripts shell pour redimensionner et convertir en niveaux de gris (`resize.sh`, `scriptGrayScale.sh`).
+- `DataSets/Original/*.sh` : scripts shell pour redimensionner et convertir en niveaux de gris (`resize.sh`, `scriptGrayScale.sh`).
 - `DataSets/emotions.csv` : métadonnées / labels pour certaines images.
 
 ## Tests
