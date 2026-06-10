@@ -172,9 +172,16 @@ public class MainWindow {
                 showHomeView();
             });
             System.out.println("Modèle prêt. " + dataset);
+            
+            // The block below serves as an automated runner for the bulk test when the app launches
+            
+            /*
             startDaemonThread(new Task<Void>() {
                 protected Void call() { runAutomatedTests(); return null; }
             }, "TestRunner");
+            */
+            
+            
         });
 
         task.setOnFailed(e -> {
@@ -207,6 +214,8 @@ public class MainWindow {
 
         task.setOnSucceeded(e -> {
             modelReady = true;
+            
+            
             Platform.runLater(() -> {
                 navBar.updatePersonCount(dataset.getPeople().size());
                 System.out.println("Modèle mis à jour. " + dataset);
@@ -222,8 +231,10 @@ public class MainWindow {
         });
 
         startDaemonThread(task, "ModelRetrain");
-    }
 
+  //The commented section below can be used for an automated test on the whole ImageTest file, and it saves the results on a csv file      
+        
+/*
     // ── Automated tests ────────────────────────────────────────────
 
     // Sweep parameters (skip values already covered by the baseline run)
@@ -344,6 +355,7 @@ public class MainWindow {
         return n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png");
     }
 
+    */
     // ── Private helpers ────────────────────────────────────────────
 
     private static Image loadImageAsGray64(File file) throws Exception {
