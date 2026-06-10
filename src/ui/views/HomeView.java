@@ -21,21 +21,12 @@ import javafx.scene.shape.Rectangle;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
+/**
+ * Home view displaying an image drop zone (drag-and-drop or file selection).
+ * The user submits a photo to analyse; the {@code onIdentifier} callback is
+ * triggered when the user confirms their choice.
+ */
 public class HomeView {
-
-    // ── Constants ──────────────────────────────────────────────────
-
-    private static final int    ALGO_BADGE_WIDTH   = 240;
-    private static final int    UPLOAD_ICON_SIZE   = 56;
-    private static final int    PREVIEW_WIDTH      = 280;
-    private static final int    PREVIEW_HEIGHT     = 160;
-    private static final int    PREVIEW_ARC        = 12;
-    private static final int    DROP_CARD_WIDTH    = 560;
-    private static final int    DROP_CARD_HEIGHT   = 300;
-    private static final int    ROOT_SPACING       = 18;
-    private static final int    DROP_INNER_SPACING = 12;
-    private static final int    DROP_CARD_SPACING  = 16;
-    private static final int    HINTS_SPACING      = 16;
 
     // ── Fields ─────────────────────────────────────────────────────
 
@@ -48,6 +39,12 @@ public class HomeView {
 
     // ── Constructor ────────────────────────────────────────────────
 
+    /**
+     * Builds the home view.
+     *
+     * @param owner        the parent window used for file selection dialogs
+     * @param onIdentifier callback called with the image file chosen by the user
+     */
     public HomeView(Window owner, Consumer<File> onIdentifier) {
         HBox algoBadge   = buildAlgoBadge();
         HBox hintsRow    = buildHintsRow();
@@ -66,7 +63,7 @@ public class HomeView {
         btnIdentifier.setManaged(false);
         btnIdentifier.setOnAction(e -> onIdentifier.accept(selectedFile));
 
-        root = new VBox(ROOT_SPACING, algoBadge, titleLabel, subLabel, dropCard, btnIdentifier);
+        root = new VBox(18, algoBadge, titleLabel, subLabel, dropCard, btnIdentifier);
         root.setAlignment(Pos.CENTER);
         root.setPadding(new Insets(30, 40, 30, 40));
         root.getStyleClass().add("home-view");
@@ -74,6 +71,7 @@ public class HomeView {
 
     // ── Public API ─────────────────────────────────────────────────
 
+    /** Returns the root JavaFX node of this view. */
     public Node getRoot() { return root; }
 
     // ── Private — builders ─────────────────────────────────────────
@@ -91,8 +89,8 @@ public class HomeView {
         HBox badge = new HBox(6, icon, text, tag);
         badge.setAlignment(Pos.CENTER);
         badge.getStyleClass().add("algo-badge");
-        badge.setMaxWidth(ALGO_BADGE_WIDTH);
-        badge.setPrefWidth(ALGO_BADGE_WIDTH);
+        badge.setMaxWidth(240);
+        badge.setPrefWidth(240);
         return badge;
     }
 
@@ -106,7 +104,7 @@ public class HomeView {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox row = new HBox(HINTS_SPACING, hintFormat, spacer, hintFace);
+        HBox row = new HBox(16, hintFormat, spacer, hintFace);
         row.setAlignment(Pos.CENTER);
         return row;
     }
@@ -117,8 +115,8 @@ public class HomeView {
 
         StackPane uploadIcon = new StackPane(uploadArrow);
         uploadIcon.getStyleClass().add("upload-icon-btn");
-        uploadIcon.setPrefSize(UPLOAD_ICON_SIZE, UPLOAD_ICON_SIZE);
-        uploadIcon.setMaxSize(UPLOAD_ICON_SIZE, UPLOAD_ICON_SIZE);
+        uploadIcon.setPrefSize(56, 56);
+        uploadIcon.setMaxSize(56, 56);
 
         dropMainLabel = new Label("Glissez-déposez votre image ici");
         dropMainLabel.getStyleClass().add("drop-main-label");
@@ -127,29 +125,29 @@ public class HomeView {
         dropSubLabel.getStyleClass().add("drop-sub-label");
 
         imageView = new ImageView();
-        imageView.setFitWidth(PREVIEW_WIDTH);
-        imageView.setFitHeight(PREVIEW_HEIGHT);
+        imageView.setFitWidth(280);
+        imageView.setFitHeight(160);
         imageView.setPreserveRatio(true);
         imageView.setVisible(false);
-        Rectangle clip = new Rectangle(PREVIEW_WIDTH, PREVIEW_HEIGHT);
-        clip.setArcWidth(PREVIEW_ARC);
-        clip.setArcHeight(PREVIEW_ARC);
+        Rectangle clip = new Rectangle(280, 160);
+        clip.setArcWidth(12);
+        clip.setArcHeight(12);
         imageView.setClip(clip);
 
         Button btnParcourir = new Button("Sélectionner un fichier");
         btnParcourir.getStyleClass().add("btn-select");
         btnParcourir.setOnAction(e -> { File f = openFileChooser(owner); if (f != null) loadFile(f); });
 
-        VBox dropInner = new VBox(DROP_INNER_SPACING, uploadIcon, dropMainLabel, dropSubLabel, imageView, btnParcourir);
+        VBox dropInner = new VBox(12, uploadIcon, dropMainLabel, dropSubLabel, imageView, btnParcourir);
         dropInner.setAlignment(Pos.CENTER);
 
-        VBox card = new VBox(DROP_CARD_SPACING, dropInner, hintsRow);
+        VBox card = new VBox(16, dropInner, hintsRow);
         card.setAlignment(Pos.CENTER);
         card.setPadding(new Insets(36, 40, 20, 40));
         card.getStyleClass().add("drop-card");
-        card.setPrefWidth(DROP_CARD_WIDTH);
-        card.setMaxWidth(DROP_CARD_WIDTH);
-        card.setPrefHeight(DROP_CARD_HEIGHT);
+        card.setPrefWidth(560);
+        card.setMaxWidth(560);
+        card.setPrefHeight(300);
 
         card.setOnDragOver(e -> {
             if (e.getDragboard().hasFiles()) e.acceptTransferModes(TransferMode.COPY);

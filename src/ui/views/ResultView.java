@@ -20,19 +20,20 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Comparator;
 
+/**
+ * View displaying the results of a face identification.
+ * Shows up to the 3 best matches with their similarity scores,
+ * or a failure message if no face is recognised.
+ */
 public class ResultView {
 
-    // ── Constants ──────────────────────────────────────────────────
+    // ── Seuils de reconnaissance ───────────────────────────────────
 
-    private static final int    QUERY_IMAGE_SIZE   = 220;
-    private static final int    QUERY_IMAGE_ARC    = 12;
-    private static final int    THUMB_SIZE         = 64;
-    private static final int    THUMB_ARC          = 10;
-    private static final int    SCORE_BAR_WIDTH    = 260;
-    private static final double SCORE_THRESHOLD_HI = 0.85;
-    private static final double SCORE_THRESHOLD_LO = 0.5;
+    private static final double SCORE_THRESHOLD_MIN = 0.60;
+    private static final double SCORE_THRESHOLD_HI  = 0.85;
+    private static final double SCORE_THRESHOLD_LO  = 0.5;
     private static final double SCORE_THRESHOLD_MID = 0.75;
-    private static final int    TOP_MATCHES        = 3;
+    private static final int    TOP_MATCHES         = 3;
 
     private static final String[] RANKS = {"1er", "2ème", "3ème"};
 
@@ -42,32 +43,46 @@ public class ResultView {
 
     // ── Constructors ───────────────────────────────────────────────
 
-    public ResultView(File queryImage, List<FaceRecognizer.Match> matches) {
+    /**
+     * Builds the result view with the list of matches and the rejection context.
+     *
+     * @param queryImage the image file submitted by the user
+     * @param matches    the list of matches found (may be {@code null})
+     * @param notAFace   {@code true} if the image was rejected as not a face
+     */
+    public ResultView(File queryImage, List<FaceRecognizer.Match> matches, boolean notAFace) {
         VBox leftPanel  = buildLeftPanel(queryImage);
-        VBox rightPanel = buildRightPanel(matches);
+        VBox rightPanel = buildRightPanel(matches, notAFace);
 
         root = new HBox(leftPanel, rightPanel);
         root.getStyleClass().add("result-view");
     }
 
+    /** Builds the view with matches, without an explicit rejection context. */
+    public ResultView(File queryImage, List<FaceRecognizer.Match> matches) {
+        this(queryImage, matches, false);
+    }
+
+    /** Builds the view without matches (recognition failed). */
     public ResultView(File queryImage) {
-        this(queryImage, null);
+        this(queryImage, null, false);
     }
 
     // ── Public API ─────────────────────────────────────────────────
 
+    /** Returns the root JavaFX node of this view. */
     public Node getRoot() { return root; }
 
     // ── Private — builders ─────────────────────────────────────────
 
     private static VBox buildLeftPanel(File queryImage) {
         ImageView imageView = new ImageView(new Image(queryImage.toURI().toString()));
-        imageView.setFitWidth(QUERY_IMAGE_SIZE);
-        imageView.setFitHeight(QUERY_IMAGE_SIZE);
+        imageView.setFitWidth(220);
+        imageView.setFitHeight(220);
         imageView.setPreserveRatio(true);
-        Rectangle clip = new Rectangle(QUERY_IMAGE_SIZE, QUERY_IMAGE_SIZE);
-        clip.setArcWidth(QUERY_IMAGE_ARC);
-        clip.setArcHeight(QUERY_IMAGE_ARC);
+        Rectangle clip = new Rectangle(220, 220);
+        clip.setArcWidth(12);
+        clip.setArcHeight(12);
         imageView.setClip(clip);
 
         Label queryLabel = new Label("Image analysée");
@@ -80,7 +95,7 @@ public class ResultView {
         return panel;
     }
 
-    private VBox buildRightPanel(List<FaceRecognizer.Match> matches) {
+    private VBox buildRightPanel(List<FaceRecognizer.Match> matches, boolean notAFace) {
         Label title = new Label("Top 3 correspondances");
         title.getStyleClass().add("result-title");
 
@@ -89,14 +104,23 @@ public class ResultView {
         panel.setAlignment(Pos.TOP_LEFT);
         HBox.setHgrow(panel, Priority.ALWAYS);
 
-        if (matches == null || matches.isEmpty()) {
-            Label noResult = new Label("Aucune correspondance trouvée dans la base.");
+        List<FaceRecognizer.Match> displayed = new java.util.ArrayList<>();
+        if (matches != null) {
+            for (FaceRecognizer.Match m : matches)
+                if (m.score >= SCORE_THRESHOLD_MIN) displayed.add(m);
+        }
+
+        if (displayed.isEmpty()) {
+            String msg = notAFace
+                ? "Cette image ne semble pas être un visage."
+                : "Aucune correspondance trouvée dans la base.";
+            Label noResult = new Label(msg);
             noResult.getStyleClass().add("query-label");
             panel.getChildren().add(noResult);
         } else {
-            int limit = Math.min(TOP_MATCHES, matches.size());
+            int limit = Math.min(TOP_MATCHES, displayed.size());
             for (int i = 0; i < limit; i++) {
-                FaceRecognizer.Match m = matches.get(i);
+                FaceRecognizer.Match m = displayed.get(i);
                 String name = m.person.getFirstName() + " " + m.person.getLastName();
                 panel.getChildren().add(buildCard(RANKS[i], name, m.score, findFirstImage(m.person)));
             }
@@ -129,7 +153,7 @@ public class ResultView {
         }
 
         ProgressBar bar = new ProgressBar(score);
-        bar.setPrefWidth(SCORE_BAR_WIDTH);
+        bar.setPrefWidth(260);
         bar.getStyleClass().add("card-bar");
 
         HBox barRow = new HBox(10, bar, pctLabel);
@@ -151,18 +175,18 @@ public class ResultView {
     private static Node buildThumb(Image personImg) {
         if (personImg != null && !personImg.isError()) {
             ImageView iv = new ImageView(personImg);
-            iv.setFitWidth(THUMB_SIZE);
-            iv.setFitHeight(THUMB_SIZE);
+            iv.setFitWidth(64);
+            iv.setFitHeight(64);
             iv.setPreserveRatio(true);
-            Rectangle clip = new Rectangle(THUMB_SIZE, THUMB_SIZE);
-            clip.setArcWidth(THUMB_ARC);
-            clip.setArcHeight(THUMB_ARC);
+            Rectangle clip = new Rectangle(64, 64);
+            clip.setArcWidth(10);
+            clip.setArcHeight(10);
             iv.setClip(clip);
             return iv;
         }
         Region r = new Region();
-        r.setPrefSize(THUMB_SIZE, THUMB_SIZE);
-        r.setMinSize(THUMB_SIZE, THUMB_SIZE);
+        r.setPrefSize(64, 64);
+        r.setMinSize(64, 64);
         r.setStyle("-fx-background-color: linear-gradient(to bottom,#718096,#4A5568);"
                  + "-fx-background-radius:10;");
         return r;
@@ -193,7 +217,7 @@ public class ResultView {
         if (files == null || files.length == 0) return null;
         Arrays.sort(files, Comparator.comparing(File::getName));
         try {
-            return new Image(files[0].toURI().toString(), THUMB_SIZE, THUMB_SIZE, true, true);
+            return new Image(files[0].toURI().toString(), 64, 64, true, true);
         } catch (Exception e) {
             return null;
         }

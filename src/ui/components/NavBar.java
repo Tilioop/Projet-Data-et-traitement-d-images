@@ -12,18 +12,12 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 
+/**
+ * Navigation bar displayed at the top of the main window.
+ * Contains the CY Tech logo, navigation buttons between views,
+ * and a badge showing the number of persons in the database.
+ */
 public class NavBar {
-
-    // ── Constants ──────────────────────────────────────────────────
-
-    private static final int    LOGO_RADIUS        = 12;
-    private static final int    LOGO_INNER_OFFSET  = -8;
-    private static final int    LOGO_SIZE          = 28;
-    private static final int    NAV_HEIGHT         = 56;
-    private static final int    NAV_PADDING_H      = 30;
-    private static final int    STATUS_SPACING     = 5;
-    private static final int    CENTER_SPACING     = 8;
-    private static final int    BRAND_SPACING      = 8;
 
     // ── Fields ─────────────────────────────────────────────────────
 
@@ -34,9 +28,15 @@ public class NavBar {
 
     // ── Constructor ────────────────────────────────────────────────
 
+    /**
+     * Creates the navigation bar with its two view buttons.
+     *
+     * @param onComparer action triggered when the "Compare" button is clicked
+     * @param onDatabase action triggered when the "Database" button is clicked
+     */
     public NavBar(Runnable onComparer, Runnable onDatabase) {
-        HBox brand      = buildBrand();
-        HBox centerBtns = buildCenterButtons(onComparer, onDatabase);
+        HBox brand       = buildBrand();
+        HBox centerBtns  = buildCenterButtons(onComparer, onDatabase);
         HBox statusBadge = buildStatusBadge();
 
         Region spacerL = new Region();
@@ -46,8 +46,8 @@ public class NavBar {
 
         root = new HBox(brand, spacerL, centerBtns, spacerR, statusBadge);
         root.setAlignment(Pos.CENTER_LEFT);
-        root.setPadding(new Insets(0, NAV_PADDING_H, 0, NAV_PADDING_H));
-        root.setPrefHeight(NAV_HEIGHT);
+        root.setPadding(new Insets(0, 30, 0, 30));
+        root.setPrefHeight(56);
         root.getStyleClass().add("nav-bar");
 
         setActive(btnComparer);
@@ -56,34 +56,38 @@ public class NavBar {
     // ── Public API ─────────────────────────────────────────────────
 
     /**
-     * Updates the status badge with the actual number of people in the dataset.
+     * Updates the status badge with the number of persons in the database.
      *
-     * @param count number of identified people
+     * @param count number of persons in the dataset
      */
     public void updatePersonCount(int count) {
         String suffix = count > 1 ? "s" : "";
         countTxt.setText(count + " personne" + suffix + " identifiée" + suffix);
     }
 
+    /** Visually activates the "Compare" button. */
     public void setActiveComparer() { setActive(btnComparer); }
+
+    /** Visually activates the "Database" button. */
     public void setActiveDatabase() { setActive(btnDatabase); }
 
+    /** Returns the root JavaFX node of the navigation bar. */
     public Node getRoot() { return root; }
 
     // ── Private helpers ────────────────────────────────────────────
 
     private HBox buildBrand() {
-        Circle outerCircle = new Circle(LOGO_RADIUS);
+        Circle outerCircle = new Circle(12);
         outerCircle.getStyleClass().add("logo-outer");
 
-        Circle innerCircle = new Circle(LOGO_RADIUS);
+        Circle innerCircle = new Circle(12);
         innerCircle.getStyleClass().add("logo-inner");
-        innerCircle.setTranslateX(LOGO_INNER_OFFSET);
-        innerCircle.setTranslateY(LOGO_INNER_OFFSET);
+        innerCircle.setTranslateX(-8);
+        innerCircle.setTranslateY(-8);
 
         StackPane logo = new StackPane(outerCircle, innerCircle);
-        logo.setPrefSize(LOGO_SIZE, LOGO_SIZE);
-        logo.setMaxSize(LOGO_SIZE, LOGO_SIZE);
+        logo.setPrefSize(28, 28);
+        logo.setMaxSize(28, 28);
 
         Label brandTitle = new Label("Reconnaissance Faciale ");
         brandTitle.getStyleClass().add("nav-brand-title");
@@ -99,7 +103,7 @@ public class NavBar {
 
         VBox brandText = new VBox(1, titleRow, brandSub);
 
-        HBox brand = new HBox(BRAND_SPACING, logo, brandText);
+        HBox brand = new HBox(8, logo, brandText);
         brand.setAlignment(Pos.CENTER_LEFT);
         return brand;
     }
@@ -114,7 +118,7 @@ public class NavBar {
         btnComparer.setOnAction(e -> { setActive(btnComparer); onComparer.run(); });
         btnDatabase.setOnAction(e -> { setActive(btnDatabase); onDatabase.run(); });
 
-        HBox box = new HBox(CENTER_SPACING, btnComparer, btnDatabase);
+        HBox box = new HBox(8, btnComparer, btnDatabase);
         box.setAlignment(Pos.CENTER);
         return box;
     }
@@ -126,7 +130,7 @@ public class NavBar {
         countTxt = new Label("0 personnes identifiées");
         countTxt.getStyleClass().add("status-text");
 
-        HBox badge = new HBox(STATUS_SPACING, dot, countTxt);
+        HBox badge = new HBox(5, dot, countTxt);
         badge.setAlignment(Pos.CENTER);
         badge.getStyleClass().add("status-badge");
         return badge;

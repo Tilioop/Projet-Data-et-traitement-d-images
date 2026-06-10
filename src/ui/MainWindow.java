@@ -22,24 +22,23 @@ import ui.views.ResultView;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.FileWriter;
+import java.io.PrintWriter;
 import java.util.List;
 
+/**
+ * Root JavaFX window of the application.
+ * Manages navigation between views (home, database, result)
+ * and the PCA model lifecycle (asynchronous loading, retraining).
+ */
 public class MainWindow {
 
-    // ── Constants ──────────────────────────────────────────────────
+    // ── Configuration ──────────────────────────────────────────────
 
-    private static final String DATASET_PATH     = "DataSets/original";
-    private static final double SENSITIVITY       = 2.0;
-    private static final double VARIANCE_RATIO    = 0.95;
-    private static final double TRAIN_RATIO       = 0.80;
-    private static final double VAL_RATIO         = 0.19;
-    private static final long   SPLIT_SEED        = 42L;
-    private static final int    WINDOW_WIDTH      = 900;
-    private static final int    WINDOW_HEIGHT     = 600;
-    private static final int    WINDOW_MIN_WIDTH  = 1000;
-    private static final int    WINDOW_MIN_HEIGHT = 800;
-    private static final int    SPINNER_SIZE      = 48;
-    private static final int    LOADING_SPACING   = 16;
+    private static final String DATASET_PATH  = "DataSets/Original";
+    private static final String TESTS_PATH    = "DataSets/Tests";
+    private static final double SENSITIVITY   = 1.5;
+    private static final double VARIANCE_RATIO = 0.95;
 
     // ── Fields ─────────────────────────────────────────────────────
 
@@ -54,6 +53,12 @@ public class MainWindow {
 
     // ── Constructor ────────────────────────────────────────────────
 
+    /**
+     * Builds the main window: applies CSS, sets up the navigation bar and footer,
+     * then starts asynchronous loading of the PCA model.
+     *
+     * @param stage the JavaFX stage to configure
+     */
     public MainWindow(Stage stage) {
         this.stage = stage;
         this.root  = new BorderPane();
@@ -62,7 +67,7 @@ public class MainWindow {
         root.setTop(navBar.getRoot());
         root.setBottom(new FooterBar().getRoot());
 
-        Scene scene = new Scene(root, WINDOW_WIDTH, WINDOW_HEIGHT);
+        Scene scene = new Scene(root, 900, 600);
         scene.getStylesheets().add(getClass().getResource("/style.css").toExternalForm());
         stage.setTitle("Reconnaissance Faciale – PCA");
         stage.setScene(scene);
@@ -73,9 +78,10 @@ public class MainWindow {
 
     // ── Public API ─────────────────────────────────────────────────
 
+    /** Displays the window with its minimum dimensions and makes it visible. */
     public void show() {
-        stage.setMinWidth(WINDOW_MIN_WIDTH);
-        stage.setMinHeight(WINDOW_MIN_HEIGHT);
+        stage.setMinWidth(1000);
+        stage.setMinHeight(800);
         stage.show();
     }
 
@@ -99,12 +105,12 @@ public class MainWindow {
 
     private void showLoadingView(String message) {
         ProgressIndicator spinner = new ProgressIndicator();
-        spinner.setPrefSize(SPINNER_SIZE, SPINNER_SIZE);
+        spinner.setPrefSize(48, 48);
 
         Label lbl = new Label(message);
         lbl.setStyle("-fx-font-size: 14px; -fx-text-fill: #718096;");
 
-        VBox box = new VBox(LOADING_SPACING, spinner, lbl);
+        VBox box = new VBox(16, spinner, lbl);
         box.setAlignment(Pos.CENTER);
 
         StackPane pane = new StackPane(box);
@@ -127,27 +133,15 @@ public class MainWindow {
         Task<FaceRecognizer.RobustResult> task = new Task<>() {
             @Override
             protected FaceRecognizer.RobustResult call() throws Exception {
-                BufferedImage bImg = ImageIO.read(file);
-                // Must match DataSet.readImageFile: resize to 64×64 grayscale
-                int size = 64;
-                BufferedImage small = new BufferedImage(size, size, BufferedImage.TYPE_BYTE_GRAY);
-                java.awt.Graphics2D g = small.createGraphics();
-                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
-                                   java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-                g.drawImage(bImg, 0, 0, size, size, null);
-                g.dispose();
-                double[][] pixels = new double[size][size];
-                for (int row = 0; row < size; row++)
-                    for (int col = 0; col < size; col++)
-                        pixels[row][col] = small.getRaster().getSample(col, row, 0);
-                return recognizer.evaluate(new Image(0, size, size, pixels));
+                return recognizer.evaluate(loadImageAsGray64(file));
             }
         };
 
         task.setOnSucceeded(e -> {
-            FaceRecognizer.RobustResult result  = task.getValue();
-            List<FaceRecognizer.Match>  matches = result.recognized ? result.matches : null;
-            Platform.runLater(() -> root.setCenter(new ResultView(file, matches).getRoot()));
+            FaceRecognizer.RobustResult result   = task.getValue();
+            boolean                     notAFace = !result.inDistribution;
+            List<FaceRecognizer.Match>  matches  = result.recognized ? result.matches : null;
+            Platform.runLater(() -> root.setCenter(new ResultView(file, matches, notAFace).getRoot()));
         });
 
         task.setOnFailed(e -> {
@@ -164,24 +158,23 @@ public class MainWindow {
         Task<Void> task = new Task<>() {
             @Override
             protected Void call() throws Exception {
-                DataSet full = new DataSet(DATASET_PATH);
-                // 3-way stratified split: 70% train / 15% val / 15% test
-                DataSet[] splits = full.splitStratified(TRAIN_RATIO, VAL_RATIO, SPLIT_SEED);
-                dataset    = splits[0]; // train
-                DataSet val = splits[1];
-                // test set (splits[2]) reserved for evaluation — not used at runtime
-
+                dataset    = new DataSet(DATASET_PATH);
                 recognizer = new FaceRecognizer(dataset, SENSITIVITY, VARIANCE_RATIO);
-                recognizer.train(val);   // thresholds calibrated on val set
+                recognizer.train(null); // thresholds calibrated on training data
                 return null;
             }
         };
 
         task.setOnSucceeded(e -> {
             modelReady = true;
-            Platform.runLater(() -> navBar.updatePersonCount(dataset.getPeople().size()));
+            Platform.runLater(() -> {
+                navBar.updatePersonCount(dataset.getPeople().size());
+                showHomeView();
+            });
             System.out.println("Modèle prêt. " + dataset);
-            showHomeView();
+            startDaemonThread(new Task<Void>() {
+                protected Void call() { runAutomatedTests(); return null; }
+            }, "TestRunner");
         });
 
         task.setOnFailed(e -> {
@@ -231,7 +224,144 @@ public class MainWindow {
         startDaemonThread(task, "ModelRetrain");
     }
 
-    // ── Private helper ─────────────────────────────────────────────
+    // ── Automated tests ────────────────────────────────────────────
+
+    // Sweep parameters (skip values already covered by the baseline run)
+    private static final double[] SWEEP_VARIANCES = { 0.80, 0.85, 0.90, 0.98 };
+    private static final int[]    SWEEP_RESIZES   = { 32, 48, 96 };
+
+    private void runAutomatedTests() {
+        File testsDir = new File(TESTS_PATH);
+        if (!testsDir.exists()) {
+            System.out.println("[TESTS] Dossier introuvable : " + TESTS_PATH);
+            return;
+        }
+        String csvPath = "test_results.csv";
+        try (PrintWriter csv = new PrintWriter(new FileWriter(csvPath))) {
+            csv.println("variance_ratio,resize_target,dossier,fichier,attendu,résultat,correct,personne,score_pct,t2,recon_error,dmin,raison");
+
+            // ── Baseline : modèle courant ──────────────────────────
+            int[] totals = runTestSet(recognizer, VARIANCE_RATIO, 64, testsDir, csv);
+            System.out.printf("Baseline (variance=%.2f, resize=64) : %d/%d (%.0f%%)%n",
+                              VARIANCE_RATIO, totals[0], totals[1], pct(totals));
+
+            // ── Sweep variance (resize=64 fixe) ───────────────────
+            for (double vr : SWEEP_VARIANCES) {
+                int[] r = runParametricTest(vr, 64, testsDir, csv);
+                System.out.printf("Variance=%.2f  resize=64  → %d/%d (%.0f%%)%n",
+                                  vr, r[0], r[1], pct(r));
+            }
+
+            // ── Sweep resize (variance courante fixe) ─────────────
+            for (int rt : SWEEP_RESIZES) {
+                int[] r = runParametricTest(VARIANCE_RATIO, rt, testsDir, csv);
+                System.out.printf("Variance=%.2f  resize=%-3d → %d/%d (%.0f%%)%n",
+                                  VARIANCE_RATIO, rt, r[0], r[1], pct(r));
+            }
+
+            System.out.println("[CSV] " + new File(csvPath).getAbsolutePath());
+        } catch (java.io.IOException e) {
+            System.err.println("[CSV] Impossible d'écrire : " + e.getMessage());
+        }
+    }
+
+    private int[] runParametricTest(double varianceRatio, int resizeTarget,
+                                    File testsDir, PrintWriter csv) {
+        try {
+            DataSet ds = new DataSet(DATASET_PATH);
+            FaceRecognizer rec = new FaceRecognizer(ds, SENSITIVITY, varianceRatio, resizeTarget);
+            rec.train(null);
+            return runTestSet(rec, varianceRatio, resizeTarget, testsDir, csv);
+        } catch (Exception ex) {
+            System.err.printf("[SWEEP] Erreur variance=%.2f resize=%d : %s%n",
+                              varianceRatio, resizeTarget, ex.getMessage());
+            return new int[]{0, 0};
+        }
+    }
+
+    private int[] runTestSet(FaceRecognizer rec, double varianceRatio, int resizeTarget,
+                              File testsDir, PrintWriter csv) {
+        int[] totals = {0, 0};
+        totals = addTo(totals, testFolder(new File(testsDir, "Existant"),           true,  rec, varianceRatio, resizeTarget, csv));
+        totals = addTo(totals, testFolder(new File(testsDir, "nonExistant"),         true,  rec, varianceRatio, resizeTarget, csv));
+        totals = addTo(totals, testFolder(new File(testsDir, "ImageAnimal"),         false, rec, varianceRatio, resizeTarget, csv));
+        totals = addTo(totals, testFolder(new File(testsDir, "ImagePasDansDataset"), false, rec, varianceRatio, resizeTarget, csv));
+        return totals;
+    }
+
+    private int[] testFolder(File folder, boolean expectRecognized,
+                              FaceRecognizer rec, double varianceRatio, int resizeTarget,
+                              PrintWriter csv) {
+        if (!folder.exists()) return new int[]{0, 0};
+        File[] files = folder.listFiles(f -> f.isFile() && isImageFile(f));
+        if (files == null || files.length == 0) return new int[]{0, 0};
+        java.util.Arrays.sort(files);
+
+        int correct = 0;
+        for (File f : files) {
+            try {
+                FaceRecognizer.RobustResult r = rec.evaluate(loadImageAsGray64(f));
+                boolean ok = (r.recognized == expectRecognized);
+                if (ok) correct++;
+
+                String attendu  = expectRecognized ? "reconnu" : "rejeté";
+                String resultat = r.recognized ? "reconnu" : "rejeté";
+                String personne = "";
+                String scorePct = "";
+                String raison   = "";
+                String dminStr  = r.dmin == Double.MAX_VALUE ? "MAX" : String.format("%.2f", r.dmin);
+
+                if (r.recognized && !r.matches.isEmpty()) {
+                    FaceRecognizer.Match top = r.matches.get(0);
+                    personne = top.person.getFirstName() + " " + top.person.getLastName();
+                    scorePct = String.format("%.1f", top.score * 100);
+                } else {
+                    raison = !r.inDistribution ? "non-visage (E>Θr)" : "inconnu (d>Θd)";
+                }
+
+                csv.printf("%.2f,%d,%s,%s,%s,%s,%s,%s,%s,%.3f,%.2f,%s,%s%n",
+                           varianceRatio, resizeTarget,
+                           folder.getName(), f.getName(), attendu, resultat, ok,
+                           personne, scorePct, r.t2, r.reconError, dminStr, raison);
+
+            } catch (Exception ex) {
+                csv.printf("%.2f,%d,%s,%s,,,,,,,,,ERREUR: %s%n",
+                           varianceRatio, resizeTarget, folder.getName(), f.getName(),
+                           ex.getMessage());
+            }
+        }
+        return new int[]{correct, files.length};
+    }
+
+    private static double pct(int[] r) { return r[1] > 0 ? 100.0 * r[0] / r[1] : 0; }
+
+    private static int[] addTo(int[] a, int[] b) {
+        return new int[]{a[0] + b[0], a[1] + b[1]};
+    }
+
+    private static boolean isImageFile(File f) {
+        String n = f.getName().toLowerCase();
+        return n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png");
+    }
+
+    // ── Private helpers ────────────────────────────────────────────
+
+    private static Image loadImageAsGray64(File file) throws Exception {
+        BufferedImage bImg = ImageIO.read(file);
+        if (bImg == null) throw new java.io.IOException("Image illisible : " + file.getName());
+        int size = 64;
+        BufferedImage small = new BufferedImage(size, size, BufferedImage.TYPE_BYTE_GRAY);
+        java.awt.Graphics2D g = small.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                           java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(bImg, 0, 0, size, size, null);
+        g.dispose();
+        double[][] pixels = new double[size][size];
+        for (int row = 0; row < size; row++)
+            for (int col = 0; col < size; col++)
+                pixels[row][col] = small.getRaster().getSample(col, row, 0);
+        return new Image(0, size, size, pixels);
+    }
 
     private static void startDaemonThread(Task<?> task, String name) {
         Thread t = new Thread(task, name);
