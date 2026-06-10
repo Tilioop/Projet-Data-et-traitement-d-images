@@ -71,8 +71,8 @@ Le dossier `Tests/` contient jeux d'images pour vérification manuelle. Pour val
 
 ## Auteurs
 
-BAZOGE–COVILLE Franck   
-DULHOSTE Esteban   
+BAZOGE–COVILLE Franck
+DULHOSTE Esteban
 FIKRI Younes
-MACHERET Emma   
+MACHERET Emma
 PRETO Tilio
