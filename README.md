@@ -31,24 +31,44 @@ Le projet a été réalisé par une équipe de 5 étudiants de CY Tech (ING1), c
 
 ## Compilation et exécution
 
-Pour exécuter l'application fournie (méthode recommandée) :
+Exécuter le JAR fourni (méthode recommandée)
 
 ```bash
 # Exécuter le JAR exécutable fourni
-java -jar Projet_Final_ING1.jar
+java --module-path /chemin/vers/javafx-sdk/lib \
+     --add-modules javafx.controls,javafx.fxml \
+     -jar Projet_Final_ING1.jar
 ```
+Remplacez /chemin/vers/javafx-sdk/lib par le chemin réel du SDK JavaFX sur votre machine.
+    Exemple sur Linux : /opt/javafx-sdk-21.0.7/lib
+    Exemple sur Windows : C:\javafx-sdk-21.0.7\lib
+    Exemple sur macOS : /Users/nom/javafx-sdk-21.0.7/lib
 
 Si vous souhaitez compiler et lancer depuis les sources (optionnel) :
 
 ```bash
 # Compiler
-javac -d bin $(find src -name '*.java')
+export JAVAFX_LIB=/chemin/vers/javafx-sdk/lib
+
+# Compiler
+javac --module-path "$JAVAFX_LIB" \
+      --add-modules javafx.controls,javafx.fxml \
+      -d bin \
+      $(find src -name '*.java')
+
+# Copier les ressources
+cp resources/style.css bin/
 
 # Lancer
-java -cp bin MainUI
+java --module-path "$JAVAFX_LIB" \
+     --add-modules javafx.controls,javafx.fxml \
+     -cp bin MainUI
 ```
 
-Si JavaFX est installé séparément, ajoutez `--module-path` et `--add-modules` lors de la compilation et de l'exécution.
+Note sur Linux
+Un warning GDK peut apparaître au lancement :
+Gdk-WARNING: XSetErrorHandler() called with a GDK error trap pushed.
+C'est un comportement connu de JavaFX sur Linux, sans impact sur le fonctionnement de l'application.
 
 ## Préparation du jeu de données
 
