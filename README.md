@@ -25,16 +25,11 @@ Le projet a été réalisé par une équipe de 5 étudiants de CY Tech (ING1), c
 
 ## Prérequis
 
-- Java >= 17 installé
+- Java >= 21 installé
 - JavaFX SDK 21 (chemin d'exemple : `/opt/javafx-sdk-21.0.7/lib`)
 - Python 3 (pour les scripts de préparation, ex. `rename.py`)
 
 ## Compilation et exécution
-
-Le rendu final fourni pour le rendu contient généralement :
-
-- un `jar` exécutable avec l'interface graphique et les dépendances,
-- un `jar` contenant les sources (optionnel).
 
 Pour exécuter l'application fournie (méthode recommandée) :
 
