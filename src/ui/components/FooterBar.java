@@ -7,13 +7,11 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 
+/**
+ * Static footer displayed at the bottom of the main window.
+ * Shows the project name, technical stack, and team members.
+ */
 public class FooterBar {
-
-    // ── Constants ──────────────────────────────────────────────────
-
-    private static final String STYLE_HEADING = "-fx-font-size: 13px; -fx-text-fill: #CBD5E0; -fx-font-weight: 600;";
-    private static final String STYLE_BODY    = "-fx-font-size: 11px; -fx-text-fill: #718096;";
-    private static final String STYLE_TECH    = "-fx-font-size: 10px; -fx-text-fill: #4A5568;";
 
     // ── Fields ─────────────────────────────────────────────────────
 
@@ -21,6 +19,7 @@ public class FooterBar {
 
     // ── Constructor ────────────────────────────────────────────────
 
+    /** Builds the footer with its two columns (project on the left, team on the right). */
     public FooterBar() {
         VBox leftBox  = buildLeftBox();
         VBox rightBox = buildRightBox();
@@ -37,19 +36,20 @@ public class FooterBar {
 
     // ── Public API ─────────────────────────────────────────────────
 
+    /** Returns the root JavaFX node of the footer. */
     public Node getRoot() { return root; }
 
     // ── Private helpers ────────────────────────────────────────────
 
     private static VBox buildLeftBox() {
-        Label title = new Label("CY Tech  \u2013  Projet ING1  \u2013  2025-2026");
-        title.setStyle(STYLE_HEADING);
+        Label title = new Label("CY Tech  –  Projet ING1  –  2025-2026");
+        title.getStyleClass().add("footer-label-heading");
 
         Label description = new Label("Reconnaissance Faciale par Analyse en Composantes Principales (PCA)");
-        description.setStyle(STYLE_BODY);
+        description.getStyleClass().add("footer-label-body");
 
-        Label tech = new Label("JavaFX  \u00b7  Java 17  \u00b7  Eigenfaces / PCA");
-        tech.setStyle(STYLE_TECH);
+        Label tech = new Label("JavaFX  ·  Java 21  ·  Eigenfaces / PCA");
+        tech.getStyleClass().add("footer-label-tech");
 
         VBox box = new VBox(4, title, description, tech);
         box.setAlignment(Pos.CENTER_LEFT);
@@ -57,14 +57,14 @@ public class FooterBar {
     }
 
     private static VBox buildRightBox() {
-        Label heading = new Label("\u00c9quipe de d\u00e9veloppement");
-        heading.setStyle(STYLE_HEADING);
+        Label heading = new Label("Équipe de développement");
+        heading.getStyleClass().add("footer-label-heading");
 
-        Label member1 = new Label("BAZOGE-COVILLE F.  \u00b7  DULHOSTE E.  \u00b7  FIKRI Y.");
-        member1.setStyle(STYLE_BODY);
+        Label member1 = new Label("BAZOGE-COVILLE F.  ·  DULHOSTE E.  ·  FIKRI Y.");
+        member1.getStyleClass().add("footer-label-body");
 
-        Label member2 = new Label("MACHERET E.  \u00b7  PRETO T.");
-        member2.setStyle(STYLE_BODY);
+        Label member2 = new Label("MACHERET E.  ·  PRETO T.");
+        member2.getStyleClass().add("footer-label-body");
 
         VBox box = new VBox(4, heading, member1, member2);
         box.setAlignment(Pos.CENTER_RIGHT);

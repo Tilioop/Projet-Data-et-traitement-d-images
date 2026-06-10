@@ -284,3 +284,41 @@
 .db-name  { -fx-text-fill: #2D3748; }
 .db-path  { -fx-text-fill: #A0AEC0; -fx-font-size: 11px; }
 .db-empty { -fx-text-fill: #A0AEC0; }
+
+/* ── DatabaseView — styles supplémentaires ───────────────────── */
+.db-counter-num  { -fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #2D3748; }
+.db-counter-lbl  { -fx-font-size: 11px; -fx-text-fill: #718096; }
+.db-search-field {
+    -fx-background-color: white;
+    -fx-border-color: #E2E8F0;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 6 10;
+    -fx-font-size: 12px;
+}
+.db-sidebar {
+    -fx-background-color: white;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 0 1 0 0;
+}
+.db-subtitle    { -fx-font-size: 12px; -fx-text-fill: #A0AEC0; }
+.db-btn-view    {
+    -fx-background-color: #4FD1C5;
+    -fx-text-fill: white;
+    -fx-background-radius: 5;
+    -fx-font-size: 11px;
+    -fx-padding: 4 8;
+    -fx-cursor: hand;
+}
+.db-header-col  { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #718096; }
+.db-header-row  { -fx-background-color: #EDF2F7; -fx-background-radius: 6; }
+.db-thumb-blank {
+    -fx-background-color: linear-gradient(to bottom, #718096, #4A5568);
+    -fx-background-radius: 6;
+}
+.db-row-col     { -fx-text-fill: #718096; -fx-font-size: 12px; }
+
+/* ── FooterBar — libellés ────────────────────────────────────── */
+.footer-label-heading { -fx-font-size: 13px; -fx-text-fill: #CBD5E0; -fx-font-weight: 600; }
+.footer-label-body    { -fx-font-size: 11px; -fx-text-fill: #718096; }
+.footer-label-tech    { -fx-font-size: 10px; -fx-text-fill: #4A5568; }

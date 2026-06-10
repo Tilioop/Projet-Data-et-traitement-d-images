@@ -32,19 +32,21 @@ public class FaceRecognizer {
 
     // ── Constants ──────────────────────────────────────────────────
 
-    private static final int    RESIZE_TARGET        = 64;
-    private static final double DEFAULT_SENSITIVITY  = 1.0;
-    private static final double DEFAULT_VARIANCE     = 0.95;
-    private static final double THRESHOLD_PERCENTILE = 95.0;
-    private static final double EIGENVALUE_FLOOR     = 1e-10;
-    private static final double SCORE_FLOOR          = 1e-9;
-    private static final double Z_095               = 1.6449;
+    private static final int    DEFAULT_RESIZE_TARGET          = 64;
+    private static final double DEFAULT_SENSITIVITY            = 1.0;
+    private static final double DEFAULT_VARIANCE               = 0.95;
+    private static final double THRESHOLD_PERCENTILE           = 95.0;
+    private static final double RECONSTRUCTION_SENSITIVITY_SCALE = 1.7; // Θr uses 170% of sensitivity — accepts new images of known people (E up to ~290), rejects non-faces (E>330)
+    private static final double EIGENVALUE_FLOOR               = 1e-10;
+    private static final double SCORE_FLOOR                    = 1e-9;
+    private static final double Z_095                          = 1.6449;
 
     // ── Instance fields ────────────────────────────────────────────
 
     private final DataSet dataset;
     private final double  sensitivity;
     private final double  varianceRatio;
+    private final int     resizeTarget;
 
     private double[][] trainingProjections;
     private double[][] trainingCentered;
@@ -104,22 +106,28 @@ public class FaceRecognizer {
     // ── Constructors ───────────────────────────────────────────────
 
     public FaceRecognizer(DataSet dataset) {
-        this(dataset, DEFAULT_SENSITIVITY, DEFAULT_VARIANCE);
-    }
-
-    public FaceRecognizer(DataSet dataset, double sensitivity, double varianceRatio) {
-        this.dataset       = dataset;
-        this.sensitivity   = sensitivity;
-        this.varianceRatio = varianceRatio;
+        this(dataset, DEFAULT_SENSITIVITY, DEFAULT_VARIANCE, DEFAULT_RESIZE_TARGET);
     }
 
     public FaceRecognizer(DataSet dataset, double sensitivity) {
-        this(dataset, sensitivity, DEFAULT_VARIANCE);
+        this(dataset, sensitivity, DEFAULT_VARIANCE, DEFAULT_RESIZE_TARGET);
     }
 
-    // ── Accessor ───────────────────────────────────────────────────
+    public FaceRecognizer(DataSet dataset, double sensitivity, double varianceRatio) {
+        this(dataset, sensitivity, varianceRatio, DEFAULT_RESIZE_TARGET);
+    }
 
-    public DataSet getDataSet() { return dataset; }
+    public FaceRecognizer(DataSet dataset, double sensitivity, double varianceRatio, int resizeTarget) {
+        this.dataset       = dataset;
+        this.sensitivity   = sensitivity;
+        this.varianceRatio = varianceRatio;
+        this.resizeTarget  = resizeTarget;
+    }
+
+    // ── Accessors ──────────────────────────────────────────────────
+
+    public DataSet getDataSet()      { return dataset; }
+    public int     getResizeTarget() { return resizeTarget; }
 
     // ── Training ───────────────────────────────────────────────────
 
@@ -147,7 +155,7 @@ public class FaceRecognizer {
 
         double[][] matrix = new double[n][];
         for (int i = 0; i < n; i++) {
-            Image resized = ImageTools.resize(images.get(i), RESIZE_TARGET);
+            Image resized = ImageTools.resize(images.get(i), resizeTarget);
             matrix[i]    = ImageTools.vectorize(ImageTools.convertGray(resized));
         }
 
@@ -178,7 +186,9 @@ public class FaceRecognizer {
             computeThresholds(n, efr.eigenFaces, efr.eigenValues);
         }
 
-        System.out.printf("Training complete: %d images, K=%d eigenfaces.%n", n, efr.eigenFaces.length);
+        int nVal = (valSet != null) ? valSet.getImages().size() : 0;
+        System.out.printf("Training complete: %d train / %d val images, K=%d eigenfaces, sensitivity=%.1f%n",
+                          n, nVal, efr.eigenFaces.length, sensitivity);
         System.out.printf("  Θr=%.2f  T²α=%.4f  Θd=%.2f%n", thetaR, t2Alpha, thetaD);
     }
 
@@ -196,7 +206,7 @@ public class FaceRecognizer {
         double[][] eigenFaces  = dataset.getEigenFaces();
         double[]   eigenValues = dataset.getEigenValues();
 
-        Image    resized  = ImageTools.resize(img, RESIZE_TARGET);
+        Image    resized  = ImageTools.resize(img, resizeTarget);
         double[] vector   = ImageTools.vectorize(ImageTools.convertGray(resized));
         double[] centered = new double[vector.length];
         for (int i = 0; i < vector.length; i++) centered[i] = vector[i] - mean[i];
@@ -206,8 +216,8 @@ public class FaceRecognizer {
         double   reconErr   = reconstructionError(centered, projection, eigenFaces);
         boolean  inDist     = (t2 < t2Alpha) && (reconErr < thetaR);
 
-        System.out.printf("  [ROBUST] T²=%.4f/%.4f  E=%.2f/%.2f  inDist=%b%n",
-                          t2, t2Alpha, reconErr, thetaR, inDist);
+        System.out.printf("  [EVAL] T²=%.3f/%.3f (%.0f%%)  E=%.2f/%.2f (%.0f%%)  → inDist=%b%n",
+                          t2, t2Alpha, 100*t2/t2Alpha, reconErr, thetaR, 100*reconErr/thetaR, inDist);
 
         if (!inDist) {
             return new RobustResult(false, false, t2, reconErr, Double.MAX_VALUE, List.of());
@@ -223,9 +233,9 @@ public class FaceRecognizer {
             if (distances[i] > maxDist) maxDist = distances[i];
         }
 
-        System.out.printf("  [ROBUST] dmin=%.2f/%.2f%n", minDist, thetaD);
-
         boolean recognized = minDist < thetaD;
+        System.out.printf("  [EVAL] dmin=%.2f/%.2f (%.0f%%)  → recognized=%b%n",
+                          minDist, thetaD, 100*minDist/thetaD, recognized);
 
         List<Match> matches = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
@@ -241,7 +251,14 @@ public class FaceRecognizer {
             if (!seen.contains(id)) { deduped.add(m); seen.add(id); }
             if (deduped.size() == 3) break;
         }
-        
+
+        for (int i = 0; i < deduped.size(); i++) {
+            Match mi = deduped.get(i);
+            System.out.printf("  [MATCH #%d] %s %s  score=%.1f%%  dist=%.2f%n",
+                              i + 1, mi.person.getFirstName(), mi.person.getLastName(),
+                              mi.score * 100, mi.distance);
+        }
+
         return new RobustResult(recognized, true, t2, reconErr, minDist, deduped);
     }
 
@@ -253,7 +270,7 @@ public class FaceRecognizer {
         double[]   mean       = dataset.getMeanFace();
         double[][] eigenFaces = dataset.getEigenFaces();
 
-        Image    resized  = ImageTools.resize(img, RESIZE_TARGET);
+        Image    resized  = ImageTools.resize(img, resizeTarget);
         double[] vector   = ImageTools.vectorize(ImageTools.convertGray(resized));
         double[] centered = new double[vector.length];
         for (int i = 0; i < vector.length; i++) centered[i] = vector[i] - mean[i];
@@ -312,7 +329,7 @@ public class FaceRecognizer {
         double[] minDists    = new double[m];
 
         for (int i = 0; i < m; i++) {
-            Image    resized  = ImageTools.resize(valImgs.get(i), RESIZE_TARGET);
+            Image    resized  = ImageTools.resize(valImgs.get(i), resizeTarget);
             double[] vector   = ImageTools.vectorize(ImageTools.convertGray(resized));
             double[] centered = new double[vector.length];
             for (int j = 0; j < vector.length; j++) centered[j] = vector[j] - mean[j];
@@ -329,8 +346,20 @@ public class FaceRecognizer {
             minDists[i] = minD;
         }
 
-        thetaR  = percentile(reconErrors, THRESHOLD_PERCENTILE) * sensitivity;
-        thetaD  = percentile(minDists,    THRESHOLD_PERCENTILE) * sensitivity;
+        double rawThetaR = percentile(reconErrors, THRESHOLD_PERCENTILE);
+        double rawThetaD = percentile(minDists,    THRESHOLD_PERCENTILE);
+        thetaR  = rawThetaR * sensitivity * RECONSTRUCTION_SENSITIVITY_SCALE;
+        thetaD  = rawThetaD * sensitivity;
+
+        double eMin = reconErrors[0], eMax = reconErrors[0], eSum = 0;
+        for (double v : reconErrors) { if (v < eMin) eMin = v; if (v > eMax) eMax = v; eSum += v; }
+        double dMin = minDists[0], dMax = minDists[0], dSum = 0;
+        for (double v : minDists) { if (v < dMin) dMin = v; if (v > dMax) dMax = v; dSum += v; }
+        System.out.printf("  [CALIBRATION] nVal=%d  K=%d%n", m, K);
+        System.out.printf("  [CALIBRATION] E   min=%.2f  max=%.2f  mean=%.2f  → raw Θr=%.2f  → ×%.2f → Θr=%.2f%n",
+                          eMin, eMax, eSum/m, rawThetaR, sensitivity*RECONSTRUCTION_SENSITIVITY_SCALE, thetaR);
+        System.out.printf("  [CALIBRATION] dist min=%.2f  max=%.2f  mean=%.2f  → raw Θd=%.2f  → ×%.1f → Θd=%.2f%n",
+                          dMin, dMax, dSum/m, rawThetaD, sensitivity, thetaD);
 
         // T²α is a parametric bound — still derived from training dimensions
         double fQuantile = fisherQuantile95(K, nTrain - K);
@@ -344,7 +373,7 @@ public class FaceRecognizer {
         double[] reconErrors = new double[n];
         for (int i = 0; i < n; i++)
             reconErrors[i] = reconstructionError(trainingCentered[i], trainingProjections[i], eigenFaces);
-        thetaR = percentile(reconErrors, THRESHOLD_PERCENTILE) * sensitivity;
+        thetaR = percentile(reconErrors, THRESHOLD_PERCENTILE) * sensitivity * RECONSTRUCTION_SENSITIVITY_SCALE;
 
         double fQuantile = fisherQuantile95(K, n - K);
         t2Alpha = ((double) K * (n - 1)) / (n - K) * fQuantile * sensitivity;

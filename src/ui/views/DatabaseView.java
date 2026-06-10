@@ -25,34 +25,16 @@ import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
+/**
+ * View for managing the face database.
+ * Displays the list of registered persons and allows adding,
+ * removing, or exporting them via the side panel.
+ */
 public class DatabaseView {
 
-    // ── Constants ──────────────────────────────────────────────────
+    // ── Noms des colonnes du tableau ───────────────────────────────
 
-    private static final int    SIDEBAR_WIDTH     = 170;
-    private static final int    SIDEBAR_SPACING   = 12;
-    private static final int    THUMB_SIZE        = 36;
-    private static final int    THUMB_ARC         = 8;
-    private static final int    BIG_IMAGE_SIZE    = 200;
-    private static final int    COUNTER_SPACING   = 16;
-    private static final String STYLE_COUNTER_NUM = "-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #2D3748;";
-    private static final String STYLE_COUNTER_LBL = "-fx-font-size: 11px; -fx-text-fill: #718096;";
-    private static final String STYLE_SEARCH      = "-fx-background-color:white;-fx-border-color:#E2E8F0;"
-                                                  + "-fx-border-radius:6;-fx-background-radius:6;"
-                                                  + "-fx-padding:6 10;-fx-font-size:12px;";
-    private static final String STYLE_SIDEBAR     = "-fx-background-color:white;-fx-border-color:#E2E8F0;"
-                                                  + "-fx-border-width:0 1 0 0;";
-    private static final String STYLE_SUBTITLE    = "-fx-font-size:12px;-fx-text-fill:#A0AEC0;";
-    private static final String STYLE_BTN_VIEW    = "-fx-background-color:#4FD1C5;-fx-text-fill:white;"
-                                                  + "-fx-background-radius:5;-fx-font-size:11px;"
-                                                  + "-fx-padding:4 8;-fx-cursor:hand;";
-    private static final String STYLE_HEADER_COL  = "-fx-font-size:11px;-fx-font-weight:bold;-fx-text-fill:#718096;";
-    private static final String STYLE_HEADER_ROW  = "-fx-background-color:#EDF2F7;-fx-background-radius:6;";
-    private static final String STYLE_THUMB_BLANK = "-fx-background-color:linear-gradient(to bottom,#718096,#4A5568);"
-                                                  + "-fx-background-radius:6;";
-    private static final String STYLE_ROW_COL     = "-fx-text-fill:#718096;-fx-font-size:12px;";
-    private static final String[] TABLE_COLS   = {"NOM", "ID", "FORMAT", "ACTIONS"};
-    private static final double[] TABLE_WIDTHS = {260, 120, 100, 120};
+    private static final String[] TABLE_COLS = {"NOM", "ID", "FORMAT", "ACTIONS"};
 
     // ── Fields ─────────────────────────────────────────────────────
 
@@ -72,6 +54,14 @@ public class DatabaseView {
 
     // ── Constructor ────────────────────────────────────────────────
 
+    /**
+     * Builds the database management view.
+     *
+     * @param dataset        the dataset containing persons and images
+     * @param owner          the parent window for file dialogs
+     * @param onModelRefresh callback triggered after an addition or deletion,
+     *                       with a {@link Runnable} to call once retraining is complete
+     */
     public DatabaseView(DataSet dataset, Window owner, Consumer<Runnable> onModelRefresh) {
         if (dataset == null) throw new IllegalArgumentException("dataset is null");
         this.dataset        = dataset;
@@ -79,10 +69,10 @@ public class DatabaseView {
         this.onModelRefresh = onModelRefresh;
 
         countVisages = new Label(String.valueOf(people.size()));
-        countVisages.setStyle(STYLE_COUNTER_NUM);
+        countVisages.getStyleClass().add("db-counter-num");
 
         subtitle = new Label(people.size() + " visages enregistrés");
-        subtitle.setStyle(STYLE_SUBTITLE);
+        subtitle.getStyleClass().add("db-subtitle");
 
         btnSupprimer = buildSideBtn("Supprimer (0)", "#DC143C", "white", true);
         VBox sidebar   = buildSidebar(owner, btnSupprimer);
@@ -96,11 +86,12 @@ public class DatabaseView {
 
     // ── Public API ─────────────────────────────────────────────────
 
+    /** Returns the root JavaFX node of this view. */
     public Node getRoot() { return root; }
 
     /**
-     * Déclenche le retrain si des modifications sont en attente.
-     * Appelé par {@link ui.MainWindow} quand l'utilisateur quitte la vue.
+     * Triggers retraining if changes are pending.
+     * Called by {@link ui.MainWindow} when the user leaves this view.
      */
     public void autoSaveIfPending() {
         if (pendingRetrain && !retraining) applyRetrain();
@@ -110,18 +101,18 @@ public class DatabaseView {
 
     private VBox buildSidebar(Window owner, Button btnSupprimer) {
         Label countVisagesLbl = new Label("Visages");
-        countVisagesLbl.setStyle(STYLE_COUNTER_LBL);
+        countVisagesLbl.getStyleClass().add("db-counter-lbl");
 
         VBox countBox1 = new VBox(0, countVisages, countVisagesLbl);
         countBox1.setAlignment(Pos.CENTER);
 
-        HBox counters = new HBox(COUNTER_SPACING, countBox1);
+        HBox counters = new HBox(16, countBox1);
         counters.setAlignment(Pos.CENTER);
         counters.setPadding(new Insets(10, 0, 10, 0));
 
         TextField searchField = new TextField();
         searchField.setPromptText("Rechercher...");
-        searchField.setStyle(STYLE_SEARCH);
+        searchField.getStyleClass().add("db-search-field");
         searchField.setMaxWidth(Double.MAX_VALUE);
 
         Button btnAjouter  = buildSideBtn("+ Ajouter un visage",  "#4FD1C5", "white",   true);
@@ -131,14 +122,14 @@ public class DatabaseView {
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
-        VBox bar = new VBox(SIDEBAR_SPACING, counters, new Separator(), searchField,
+        VBox bar = new VBox(12, counters, new Separator(), searchField,
                 new Separator(), btnAjouter, btnSupprimer, new Separator(),
                 btnExporter, btnImporter, spacer);
         bar.setPadding(new Insets(16, 14, 16, 14));
-        bar.setPrefWidth(SIDEBAR_WIDTH);
-        bar.setMinWidth(SIDEBAR_WIDTH);
-        bar.setMaxWidth(SIDEBAR_WIDTH);
-        bar.setStyle(STYLE_SIDEBAR);
+        bar.setPrefWidth(170);
+        bar.setMinWidth(170);
+        bar.setMaxWidth(170);
+        bar.getStyleClass().add("db-sidebar");
 
         searchField.textProperty().addListener((obs, old, val) -> {
             list.getChildren().clear();
@@ -185,14 +176,15 @@ public class DatabaseView {
     }
 
     private HBox buildTableHeader() {
+        double[] widths = {260, 120, 100, 120};
         HBox header = new HBox();
         header.setPadding(new Insets(6, 14, 6, 14));
-        header.setStyle(STYLE_HEADER_ROW);
+        header.getStyleClass().add("db-header-row");
         for (int i = 0; i < TABLE_COLS.length; i++) {
             Label lbl = new Label(TABLE_COLS[i]);
-            lbl.setStyle(STYLE_HEADER_COL);
-            lbl.setMinWidth(TABLE_WIDTHS[i]);
-            lbl.setPrefWidth(TABLE_WIDTHS[i]);
+            lbl.getStyleClass().add("db-header-col");
+            lbl.setMinWidth(widths[i]);
+            lbl.setPrefWidth(widths[i]);
             header.getChildren().add(lbl);
         }
         return header;
@@ -217,11 +209,11 @@ public class DatabaseView {
         id.setMinWidth(120);
 
         Label format = new Label("150×150");
-        format.setStyle(STYLE_ROW_COL);
+        format.getStyleClass().add("db-row-col");
         format.setMinWidth(100);
 
         Button btnView = new Button("Voir");
-        btnView.setStyle(STYLE_BTN_VIEW);
+        btnView.getStyleClass().add("db-btn-view");
         btnView.setOnAction(e -> showPersonDialog(p));
 
         HBox nameBox = new HBox(8, cb, thumb, name);
@@ -238,19 +230,19 @@ public class DatabaseView {
     private static Node buildThumb(Image img) {
         if (img != null && !img.isError()) {
             ImageView iv = new ImageView(img);
-            iv.setFitWidth(THUMB_SIZE);
-            iv.setFitHeight(THUMB_SIZE);
+            iv.setFitWidth(36);
+            iv.setFitHeight(36);
             iv.setPreserveRatio(true);
-            Rectangle clip = new Rectangle(THUMB_SIZE, THUMB_SIZE);
-            clip.setArcWidth(THUMB_ARC);
-            clip.setArcHeight(THUMB_ARC);
+            Rectangle clip = new Rectangle(36, 36);
+            clip.setArcWidth(8);
+            clip.setArcHeight(8);
             iv.setClip(clip);
             return iv;
         }
         Region r = new Region();
-        r.setPrefSize(THUMB_SIZE, THUMB_SIZE);
-        r.setMinSize(THUMB_SIZE, THUMB_SIZE);
-        r.setStyle(STYLE_THUMB_BLANK);
+        r.setPrefSize(36, 36);
+        r.setMinSize(36, 36);
+        r.getStyleClass().add("db-thumb-blank");
         return r;
     }
 
@@ -269,8 +261,7 @@ public class DatabaseView {
     // ── Private — retrain management ───────────────────────────────
 
     /**
-     * Marque qu'un retrain est nécessaire et affiche le bouton "Appliquer".
-     * N'entraîne pas immédiatement.
+     * Marks that a retrain is needed. Does not trigger retraining immediately.
      */
     private void markPendingRetrain() {
         pendingRetrain = true;
@@ -402,14 +393,14 @@ public class DatabaseView {
     }
 
     private void showPersonDialog(Person p) {
-        Image big = findImage(p, BIG_IMAGE_SIZE);
+        Image big = findImage(p, 200);
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle(p.getFirstName() + " " + p.getLastName());
         alert.setHeaderText(p.getFirstName() + " " + p.getLastName() + "  —  ID #" + p.getId());
         if (big != null && !big.isError()) {
             ImageView iv = new ImageView(big);
-            iv.setFitWidth(BIG_IMAGE_SIZE);
-            iv.setFitHeight(BIG_IMAGE_SIZE);
+            iv.setFitWidth(200);
+            iv.setFitHeight(200);
             iv.setPreserveRatio(true);
             alert.setGraphic(iv);
         }
@@ -439,7 +430,7 @@ public class DatabaseView {
     // ── Private — image lookup ─────────────────────────────────────
 
     private Image findFirstImage(Person p) {
-        return findImage(p, THUMB_SIZE);
+        return findImage(p, 36);
     }
 
     private static Image findImage(Person p, int size) {
