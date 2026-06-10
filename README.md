@@ -39,10 +39,11 @@ java --module-path /chemin/vers/javafx-sdk/lib \
      --add-modules javafx.controls,javafx.fxml \
      -jar Projet_Final_ING1.jar
 ```
-Remplacez /chemin/vers/javafx-sdk/lib par le chemin réel du SDK JavaFX sur votre machine.
-    Exemple sur Linux : /opt/javafx-sdk-21.0.7/lib
-    Exemple sur Windows : C:\javafx-sdk-21.0.7\lib
-    Exemple sur macOS : /Users/nom/javafx-sdk-21.0.7/lib
+Remplacez /chemin/vers/javafx-sdk/lib par le chemin réel du SDK JavaFX sur votre machine.   
+
+    Exemple sur Linux : /opt/javafx-sdk-21.0.7/lib   
+    Exemple sur Windows : C:\javafx-sdk-21.0.7\lib   
+    Exemple sur macOS : /Users/nom/javafx-sdk-21.0.7/lib   
 
 Si vous souhaitez compiler et lancer depuis les sources (optionnel) :
 
@@ -66,9 +67,12 @@ java --module-path "$JAVAFX_LIB" \
 ```
 
 Note sur Linux
+
 Un warning GDK peut apparaître au lancement :
+```bash
 Gdk-WARNING: XSetErrorHandler() called with a GDK error trap pushed.
-C'est un comportement connu de JavaFX sur Linux, sans impact sur le fonctionnement de l'application.
+```
+C'est un comportement connu de JavaFX sur Linux, sans impact sur le fonctionnement de l'application.   
 
 ## Préparation du jeu de données
 
