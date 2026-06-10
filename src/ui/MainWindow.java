@@ -231,6 +231,7 @@ public class MainWindow {
         });
 
         startDaemonThread(task, "ModelRetrain");
+    }
 
   //The commented section below can be used for an automated test on the whole ImageTest file, and it saves the results on a csv file      
         
