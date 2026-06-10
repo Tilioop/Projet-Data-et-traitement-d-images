@@ -67,8 +67,8 @@ public class MainWindow {
         root.setTop(navBar.getRoot());
         root.setBottom(new FooterBar().getRoot());
 
-        Scene scene = new Scene(root, 900, 600);      
-        scene.getStylesheets().add(getClass().getResource("/resources/style.css").toExternalForm());
+        Scene scene = new Scene(root, 900, 600);
+        scene.getStylesheets().add(getClass().getResource("/style.css").toExternalForm());
         stage.setTitle("Reconnaissance Faciale – PCA");
         stage.setScene(scene);
 
@@ -172,15 +172,9 @@ public class MainWindow {
                 showHomeView();
             });
             System.out.println("Modèle prêt. " + dataset);
-            
-            // remove the comment brackets from the comment below to run the automated test on the whole ImageTest file
-            /*
             startDaemonThread(new Task<Void>() {
                 protected Void call() { runAutomatedTests(); return null; }
             }, "TestRunner");
-            */
-            
-            
         });
 
         task.setOnFailed(e -> {
@@ -230,15 +224,8 @@ public class MainWindow {
         startDaemonThread(task, "ModelRetrain");
     }
 
-    
-    
-    
-    
-    
-    
     // ── Automated tests ────────────────────────────────────────────
-    // remove the comment prackets from the section below to run an automated test on the whole imageTest file
-/*
+
     // Sweep parameters (skip values already covered by the baseline run)
     private static final double[] SWEEP_VARIANCES = { 0.80, 0.85, 0.90, 0.98 };
     private static final int[]    SWEEP_RESIZES   = { 32, 48, 96 };
@@ -356,14 +343,7 @@ public class MainWindow {
         String n = f.getName().toLowerCase();
         return n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png");
     }
-*/
-    
-    
-    
-    
-    
-    
-    
+
     // ── Private helpers ────────────────────────────────────────────
 
     private static Image loadImageAsGray64(File file) throws Exception {
